@@ -1,6 +1,7 @@
 import type { Repo } from './repo'
 import { RESTORE_DAYS } from '../lib/rules'
-import type { ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, Member, NotifyKind, TableName, Transfer } from './types'
+import { SEED_STOCK } from '../lib/stock'
+import type { ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, Member, NotifyKind, StockItem, TableName, Transfer } from './types'
 
 /** In-memory Repo: same rules as the database. Used by tests, e2e and demo mode (VITE_DATA=memory). */
 
@@ -24,6 +25,7 @@ export type MemoryState = {
   expenses: Expense[]
   activity: ActivityEntry[]
   transfers: Transfer[]
+  stock: (StockItem & { deletedAt: string | null })[]
 }
 
 export type MemoryRepo = Repo & { state: MemoryState; notified: { kind: NotifyKind; id: string }[]; emit(table: TableName): void }
@@ -35,7 +37,8 @@ const normCode = (c: string) => c.trim().toUpperCase()
 export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empty' } = {}): MemoryRepo {
   const now = opts.now ?? (() => new Date())
   const listeners = new Set<(t: TableName) => void>()
-  const state: MemoryState = { setupDone: false, inviteCode: '', members: [], meId: null, attendance: [], expenses: [], activity: [], transfers: [] }
+  const state: MemoryState = { setupDone: false, inviteCode: '', members: [], meId: null, attendance: [], expenses: [], activity: [], transfers: [],
+    stock: SEED_STOCK.map((s, i) => ({ id: newId(), ...s, level: 'ok' as const, sort: i, updatedBy: null, updatedAt: now().toISOString(), deletedAt: null })) }
   const notified: { kind: NotifyKind; id: string }[] = []
   const emit = (table: TableName) => listeners.forEach(l => l(table))
   const publicMember = ({ pin: _p, fails: _f, lockedUntil: _l, ...m }: MemberRow): Member => m
@@ -62,6 +65,11 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
     emit('activity_log')
   }
   const findExpense = (id: string) => state.expenses.find(e => e.id === id)
+  const liveStock = (id: string) => {
+    const s = state.stock.find(x => x.id === id && !x.deletedAt)
+    if (!s) throw new Error('not_found')
+    return s
+  }
   const byNewest = (a: ActivityEntry, b: ActivityEntry) => (a.at < b.at ? 1 : a.at > b.at ? -1 : state.activity.indexOf(b) - state.activity.indexOf(a))
 
   const repo: MemoryRepo = {
@@ -211,6 +219,51 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
       t.deletedAt = now().toISOString()
       log('transfer', id, 'delete', before, null)
       emit('transfers')
+    },
+
+    async stock() {
+      return clone(state.stock.filter(s => !s.deletedAt).sort((a, b) => a.sort - b.sort)).map(({ deletedAt: _d, ...s }) => s)
+    },
+
+    async setStockLevel(id, level) {
+      const me = requireMe()
+      const s = liveStock(id)
+      const before = clone(s)
+      Object.assign(s, { level, updatedBy: me, updatedAt: now().toISOString() })
+      log('stock', id, 'update', before, clone(s))
+      emit('stock_items')
+    },
+
+    async addStockItem(name, emoji) {
+      const me = requireMe()
+      const n = name.trim()
+      if (n.length < 1 || n.length > 40) throw new Error('bad_name')
+      const sort = Math.max(-1, ...state.stock.map(s => s.sort)) + 1
+      const s = { id: newId(), name: n, emoji: emoji.trim() || '📦', level: 'ok' as const, sort, updatedBy: me, updatedAt: now().toISOString(), deletedAt: null }
+      state.stock.push(s)
+      log('stock', s.id, 'create', null, clone(s))
+      emit('stock_items')
+    },
+
+    async removeStockItem(id) {
+      requireMe()
+      const s = liveStock(id)
+      const before = clone(s)
+      s.deletedAt = now().toISOString()
+      log('stock', id, 'delete', before, clone(s))
+      emit('stock_items')
+    },
+
+    async buyStock(itemIds, d) {
+      const me = requireMe()
+      if (itemIds.length === 0) throw new Error('no_items')
+      const items = itemIds.map(liveStock)
+      // saveExpense validates before it changes anything, so a failed save leaves the levels alone.
+      const id = await repo.saveExpense({ ...d, id: undefined, source: 'stock', forApartment: true })
+      const at = now().toISOString()
+      items.forEach(s => Object.assign(s, { level: 'ok', updatedBy: me, updatedAt: at }))
+      emit('stock_items')
+      return id
     },
 
     async history(entityId) { return clone(state.activity.filter(a => a.entityId === entityId).sort(byNewest)) },

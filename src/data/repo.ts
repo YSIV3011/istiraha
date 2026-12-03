@@ -1,4 +1,4 @@
-import type { ActivityEntry, Attendance, AttendanceStatus, ClaimResult, Expense, ExpenseDraft, Transfer, JoinMember, Member, NotifyKind, TableName } from './types'
+import type { ActivityEntry, Attendance, AttendanceStatus, ClaimResult, Expense, ExpenseDraft, Transfer, JoinMember, Member, NotifyKind, StockItem, StockLevel, TableName } from './types'
 
 export interface AuthRepo {
   groupStatus(): Promise<'empty' | 'ready'>
@@ -49,9 +49,21 @@ export interface TransfersRepo {
   deleteTransfer(id: string): Promise<void>
 }
 
+export interface StockRepo {
+  /** Live items in list order. */
+  stock(): Promise<StockItem[]>
+  /** Records who changed it and when. Throws 'not_found'. */
+  setStockLevel(id: string, level: StockLevel): Promise<void>
+  /** Throws 'bad_name' unless 1–40 characters. */
+  addStockItem(name: string, emoji: string): Promise<void>
+  removeStockItem(id: string): Promise<void>
+  /** One transaction: saves the expense (always source 'stock', for the apartment) and puts the items back to 'ok'. Returns the expense id. */
+  buyStock(itemIds: string[], d: ExpenseDraft): Promise<string>
+}
+
 export interface CoreRepo {
   subscribe(onChange: (table: TableName) => void): () => void
   notify(kind: NotifyKind, id: string): Promise<void>
 }
 
-export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, TransfersRepo, CoreRepo {}
+export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, TransfersRepo, StockRepo, CoreRepo {}

@@ -16,6 +16,8 @@ import Settings from './features/settings/Settings'
 import ActivityLog from './features/activity/ActivityLog'
 import OfflineBanner from './components/OfflineBanner'
 import BalancesScreen from './features/balances/BalancesScreen'
+import StockScreen from './features/stock/StockScreen'
+import './features/stock/StockSlot'
 import { ToastProvider } from './components/Toast'
 
 function Placeholder({ title }: { title: string }) {
@@ -38,7 +40,7 @@ export function Shell() {
           <Route path="/expenses" element={<ExpenseList />} />
           <Route path="/expenses/:id" element={<ExpenseDetail />} />
           <Route path="/balances" element={<BalancesScreen />} />
-          <Route path="/stock" element={<Placeholder title="الأغراض" />} />
+          <Route path="/stock" element={<StockScreen />} />
           <Route path="/plans" element={<Placeholder title="الطلعات" />} />
           <Route path="/more" element={<MoreMenu />} />
           <Route path="/more/settings" element={<Settings />} />

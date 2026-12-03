@@ -27,4 +27,10 @@ describe('supabase row mapping', () => {
     expect(a.before).toMatchObject({ totalH: 3000, shares: { a: 3000 } })
     expect(a.after).toMatchObject({ totalH: 4000 })
   })
+
+  it('maps a stock snapshot from the activity log to a StockItem', () => {
+    const row = { id: 's1', name: 'ثلج', emoji: '🧊', level: 'out', sort: 11, updated_by: 'a', updated_at: '2026-12-03T19:00:00Z', deleted_at: null }
+    const a = toActivity({ id: 'l2', at: '2026-12-03T19:00:00Z', actor_id: 'a', entity: 'stock', entity_id: 's1', action: 'update', before: null, after: row })
+    expect(a.after).toEqual({ id: 's1', name: 'ثلج', emoji: '🧊', level: 'out', sort: 11, updatedBy: 'a', updatedAt: '2026-12-03T19:00:00Z' })
+  })
 })

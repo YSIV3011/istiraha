@@ -30,3 +30,4 @@ a { color: inherit; text-decoration: none; }
 .back { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
 .btn-danger { background: var(--owe); color: #2A0614; }
 .btn-danger-ghost { color: var(--owe); border-color: rgba(255, 61, 129, 0.45); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

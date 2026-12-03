@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Repo } from './repo'
 import { RESTORE_DAYS } from '../lib/rules'
-import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, JoinMember, Member, Transfer } from './types'
+import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, JoinMember, Member, StockItem, StockLevel, Transfer } from './types'
 
 /** Supabase-backed Repo. Every write is an RPC; reads go through row-level security. */
 
@@ -56,11 +56,17 @@ export const toTransfer = (r: TransferRow): Transfer => ({
   id: r.id, fromId: r.from_id, toId: r.to_id, amountH: Number(r.amount_h), createdAt: r.created_at, createdBy: r.created_by ?? '', deletedAt: r.deleted_at,
 })
 
+type StockRow = { id: string; name: string; emoji: string; level: StockLevel; sort: number; updated_by: string | null; updated_at: string }
+export const toStockItem = (r: StockRow): StockItem => ({
+  id: r.id, name: r.name, emoji: r.emoji, level: r.level, sort: r.sort, updatedBy: r.updated_by, updatedAt: r.updated_at,
+})
+
 type ActivityRow = { id: string; at: string; actor_id: string | null; entity: string; entity_id: string; action: ActivityEntry['action']; before: unknown; after: unknown }
 const snapshot = (entity: string, x: unknown) => {
   if (!x) return null
   if (entity === 'expense') return toExpense(x as ExpenseRow)
   if (entity === 'transfer') return toTransfer(x as TransferRow)
+  if (entity === 'stock') return toStockItem(x as StockRow)
   return x
 }
 export function toActivity(r: ActivityRow): ActivityEntry {
@@ -174,6 +180,19 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
     },
 
     deleteTransfer: async id => { await rpc('delete_transfer', { p_id: id }) },
+
+    async stock() {
+      await ensureSession()
+      const { data, error } = await sb.from('stock_items').select('id, name, emoji, level, sort, updated_by, updated_at')
+        .is('deleted_at', null).order('sort')
+      if (error) throw rpcError(error)
+      return (data as StockRow[]).map(toStockItem)
+    },
+
+    setStockLevel: async (id, level) => { await rpc('set_stock_level', { p_id: id, p_level: level }) },
+    addStockItem: async (name, emoji) => { await rpc('add_stock_item', { p_name: name, p_emoji: emoji }) },
+    removeStockItem: async id => { await rpc('remove_stock_item', { p_id: id }) },
+    buyStock: (itemIds, d) => rpc<string>('buy_stock', { p_item_ids: itemIds, p_expense: { ...d, id: '' } }),
 
     async history(entityId) {
       await ensureSession()

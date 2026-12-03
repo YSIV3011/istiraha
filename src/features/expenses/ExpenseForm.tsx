@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import Money from '../../components/Money'
 import Sheet from '../../components/Sheet'
 import { useToast } from '../../components/Toast'
+import VoteWarning from '../../components/VoteWarning'
 import { useMe, useMembers, useRepo } from '../../data/RepoContext'
 import { CATEGORY_EMOJI, CATEGORY_LABELS, type Category, type ExpenseDraft, type Shares } from '../../data/types'
 import { defaultParticipants } from '../../lib/attendance'
@@ -152,11 +153,7 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
             <input type="checkbox" role="switch" className="switch" checked={forApartment} onChange={e => setForApartment(e.target.checked)} />
           </label>
           <p className="muted small">أغراض للشقة نفسها. تنقسم على الخمسة كلهم.</p>
-          {needsVote && (
-            <p className="vote-warn" role="note">
-              فوق 500 للاستراحة يبيلها تصويت. بتنحسب الحين، بس بتطلع عليها علامة «بدون تصويت» والكل بيشوفها 👀
-            </p>
-          )}
+          {needsVote && <VoteWarning />}
         </div>
 
         <fieldset className="field">
