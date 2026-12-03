@@ -1,0 +1,5 @@
+.fab { position: fixed; z-index: 21; inset-inline-end: 18px; bottom: calc(var(--tabbar-h) + var(--safe-b) + 16px);
+  width: 60px; height: 60px; border-radius: 20px; border: 0; background: var(--owed); color: #06210F;
+  box-shadow: 0 0 0 1px rgba(57, 255, 136, 0.4), 0 0 24px rgba(57, 255, 136, 0.35); display: grid; place-items: center; }
+.fab svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+.fab:active { transform: scale(0.94); }

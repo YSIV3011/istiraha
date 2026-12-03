@@ -1,0 +1,20 @@
+:root {
+  --bg: #0E0E12;
+  --card: #1A1A22;
+  --card-2: #23232D;
+  --line: #2C2C38;
+  --text: #F2F2F7;
+  --muted: #8E8E99;
+  --owed: #39FF88;
+  --owe: #FF3D81;
+  --accent: #A855F7;
+  --warn: #FFB020;
+
+  --font: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --fs-xs: 13px; --fs-s: 15px; --fs-m: 17px; --fs-l: 22px; --fs-xl: 34px; --fs-neon: 56px;
+
+  --r-chip: 999px; --r-card: 18px; --r-sheet: 26px;
+  --tabbar-h: 64px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
