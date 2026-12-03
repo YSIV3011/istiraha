@@ -97,7 +97,10 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
       const code = (err as Error).message
       if (code === 'not_found') toast('أحد حذفها قبلك 🤷', 'err')
       else if (code === 'shares_mismatch') setError('المجموع ما يطابق المبلغ')
-      else setError('ما انحفظ. تأكد من النت وجرّب مرة ثانية، اللي كتبته باقي.')
+      else {
+        setError('اللي كتبته باقي. جرّب مرة ثانية لما يرجع النت.')
+        toast('ما انحفظ، تأكد من النت 📡', 'err')
+      }
     } finally {
       setBusy(false)
     }

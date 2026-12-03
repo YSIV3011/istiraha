@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react'
 import { HashRouter, Route, Routes } from 'react-router-dom'
 import { RepoProvider, useRealtime } from './data/RepoContext'
-import { pickRepo } from './data/pickRepo'
+import { isLive, pickRepo } from './data/pickRepo'
 import type { Repo } from './data/repo'
 import BottomTabs from './components/BottomTabs'
 import Fab from './components/Fab'
 import Gate from './features/auth/Gate'
-import Home from './features/home/Home'
+import Dashboard from './features/home/Dashboard'
 import ExpenseDetail from './features/expenses/ExpenseDetail'
 import { ExpenseFormProvider, useExpenseForm } from './features/expenses/ExpenseFormContext'
 import ExpenseList from './features/expenses/ExpenseList'
 import Trash from './features/expenses/Trash'
-import More from './features/more/More'
+import MoreMenu from './features/settings/MoreMenu'
+import Settings from './features/settings/Settings'
+import ActivityLog from './features/activity/ActivityLog'
+import OfflineBanner from './components/OfflineBanner'
 import BalancesScreen from './features/balances/BalancesScreen'
 import { ToastProvider } from './components/Toast'
 
@@ -29,14 +32,17 @@ export function Shell() {
   return (
     <ToastProvider>
       <ExpenseFormProvider>
+        <OfflineBanner />
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Dashboard />} />
           <Route path="/expenses" element={<ExpenseList />} />
           <Route path="/expenses/:id" element={<ExpenseDetail />} />
           <Route path="/balances" element={<BalancesScreen />} />
           <Route path="/stock" element={<Placeholder title="الأغراض" />} />
           <Route path="/plans" element={<Placeholder title="الطلعات" />} />
-          <Route path="/more" element={<More />} />
+          <Route path="/more" element={<MoreMenu />} />
+          <Route path="/more/settings" element={<Settings />} />
+          <Route path="/more/activity" element={<ActivityLog />} />
           <Route path="/more/trash" element={<Trash />} />
         </Routes>
         <ShellFab />
@@ -46,14 +52,16 @@ export function Shell() {
   )
 }
 
-export default function App({ repo }: { repo?: Repo }) {
+/** `persist` keeps the last data on the phone for offline opens; on by default for the real backend. */
+export default function App({ repo, persist }: { repo?: Repo; persist?: boolean }) {
   const [r] = useState(() => repo ?? pickRepo(import.meta.env))
+  const [keep] = useState(() => persist ?? (!repo && isLive(import.meta.env)))
   useEffect(() => {
     document.documentElement.dir = 'rtl'
     document.documentElement.lang = 'ar'
   }, [])
   return (
-    <RepoProvider repo={r}>
+    <RepoProvider repo={r} persist={keep}>
       <HashRouter>
         <Gate>
           <Shell />

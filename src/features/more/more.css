@@ -1,6 +1,0 @@
-.more-list { display: grid; gap: 8px; }
-.more-item { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 14px; border-radius: var(--r-card); background: var(--card); border: 1px solid var(--line); }
-.more-item:active { background: var(--card-2); }
-.more-icon { width: 42px; height: 42px; border-radius: 13px; background: var(--card-2); display: grid; place-items: center; font-size: 20px; flex: none; }
-.more-text { display: grid; gap: 2px; font-weight: 700; }
-.more-text .small { font-weight: 400; font-size: var(--fs-xs); }

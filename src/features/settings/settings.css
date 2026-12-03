@@ -1,0 +1,19 @@
+.more-list { display: grid; gap: 8px; }
+.more-item { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 14px; border-radius: var(--r-card); background: var(--card); border: 1px solid var(--line); }
+.more-item:active { background: var(--card-2); }
+.more-icon { width: 42px; height: 42px; border-radius: 13px; background: var(--card-2); display: grid; place-items: center; font-size: 20px; flex: none; }
+.more-text { display: grid; gap: 2px; font-weight: 700; }
+.more-text .small { font-weight: 400; font-size: var(--fs-xs); }
+
+.settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+.settings h1 { margin-bottom: 0; }
+.set-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 16px; border-radius: var(--r-card); background: var(--card); border: 1px solid var(--line); }
+.set-card h2 { margin: 0; font-size: var(--fs-s); color: var(--muted); font-weight: 600; }
+.set-card p { margin: 0; }
+.emoji-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.emoji-pick { aspect-ratio: 1; min-width: 0; min-height: 48px; padding: 0; border-radius: 14px; border: 1px solid var(--line); background: var(--card-2); font-size: 26px; }
+.emoji-pick[aria-pressed='true'] { border-color: var(--owed); box-shadow: 0 0 14px rgba(57, 255, 136, 0.35); }
+.set-input { width: 100%; min-width: 0; min-height: 52px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); padding: 0 16px; font-size: 20px; letter-spacing: 0.06em; text-align: left; }
+.set-input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.22); }
+.confirm-out { display: grid; gap: 10px; }
+.two-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

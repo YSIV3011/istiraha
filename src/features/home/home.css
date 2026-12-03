@@ -1,0 +1,25 @@
+.dash { display: grid; gap: 14px; align-content: start; }
+.dash-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 2px; }
+.screen .dash-title { margin: 0; font-size: 30px; font-weight: 700; color: var(--owed);
+  text-shadow: 0 0 6px rgba(57, 255, 136, 0.8), 0 0 20px rgba(57, 255, 136, 0.45), 0 0 40px rgba(168, 85, 247, 0.3); }
+.dash-hello { color: var(--muted); font-weight: 600; font-size: var(--fs-s); }
+
+.balance-card { position: relative; display: grid; gap: 2px; padding: 18px 18px 16px; border-radius: 24px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
+.balance-card::after { content: ''; position: absolute; inset-inline-end: -40px; top: -40px; width: 160px; height: 160px; border-radius: 50%; opacity: 0.16; filter: blur(30px); background: var(--muted); }
+.balance-card.pos { border-color: rgba(57, 255, 136, 0.45); }
+.balance-card.pos::after { background: var(--owed); }
+.balance-card.neg { border-color: rgba(255, 61, 129, 0.45); }
+.balance-card.neg::after { background: var(--owe); }
+.balance-card:active { transform: scale(0.99); }
+.balance-top { display: flex; justify-content: space-between; align-items: center; }
+.balance-label { color: var(--muted); font-weight: 600; font-size: var(--fs-s); }
+.balance-word { font-weight: 700; font-size: var(--fs-s); padding: 2px 10px; border-radius: var(--r-chip); background: var(--card-2); }
+.pos .balance-word { color: var(--owed); }
+.neg .balance-word { color: var(--owe); }
+.balance-amount { font-size: 44px; font-weight: 700; line-height: 1.15; justify-self: start; }
+.pos .balance-amount { color: var(--owed); text-shadow: 0 0 20px rgba(57, 255, 136, 0.4); }
+.neg .balance-amount { color: var(--owe); text-shadow: 0 0 20px rgba(255, 61, 129, 0.4); }
+.balance-hint { color: var(--muted); font-size: var(--fs-s); }
+.balance-go { position: absolute; inset-inline-end: 18px; bottom: 16px; color: var(--muted); font-size: 20px; }
+
+.dash-line { margin: 10px 8px 0; text-align: center; color: var(--muted); font-size: var(--fs-s); }

@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
+import { makePersister, PERSIST_BUSTER, PERSIST_MAX_AGE } from './persist'
 import type { Repo } from './repo'
 import { qk, TABLE_KEYS } from './queries'
 
@@ -9,13 +11,18 @@ export function makeQueryClient() {
   return new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1, gcTime: 1000 * 60 * 60 * 24 * 7 } } })
 }
 
-export function RepoProvider({ repo, client, children }: { repo: Repo; client?: QueryClient; children: ReactNode }) {
+export function RepoProvider({ repo, client, persist = false, children }: { repo: Repo; client?: QueryClient; persist?: boolean; children: ReactNode }) {
   const [qc] = useState(() => client ?? makeQueryClient())
-  return (
-    <QueryClientProvider client={qc}>
-      <RepoCtx.Provider value={repo}>{children}</RepoCtx.Provider>
-    </QueryClientProvider>
-  )
+  const [persister] = useState(() => (persist ? makePersister() : null))
+  const inner = <RepoCtx.Provider value={repo}>{children}</RepoCtx.Provider>
+  if (persister) {
+    return (
+      <PersistQueryClientProvider client={qc} persistOptions={{ persister, maxAge: PERSIST_MAX_AGE, buster: PERSIST_BUSTER }}>
+        {inner}
+      </PersistQueryClientProvider>
+    )
+  }
+  return <QueryClientProvider client={qc}>{inner}</QueryClientProvider>
 }
 
 export function useRepo(): Repo {

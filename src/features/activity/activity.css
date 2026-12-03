@@ -1,0 +1,5 @@
+.activity-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.act-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-card); background: var(--card); border: 1px solid var(--line); }
+a.act-row:active { background: var(--card-2); }
+.act-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-weight: 600; }
+.act-row .money { font-weight: 700; }

@@ -28,7 +28,8 @@ export default function Gate({ children }: { children: ReactNode }) {
   const me = useQuery({ queryKey: qk.me, queryFn: () => repo.currentMemberId() })
 
   if (status.isLoading || me.isLoading) return <Splash />
-  if (status.isError || me.isError) {
+  // A failed refetch with cached data (offline) keeps the app open; only a first load that failed blocks it.
+  if ((status.isError && status.data === undefined) || (me.isError && me.data === undefined)) {
     return <Splash failed onRetry={() => { void status.refetch(); void me.refetch() }} />
   }
 

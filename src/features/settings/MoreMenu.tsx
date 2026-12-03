@@ -1,0 +1,27 @@
+import { Link } from 'react-router-dom'
+import './settings.css'
+
+const ITEMS = [
+  { to: '/more/settings', icon: '⚙️', title: 'الإعدادات', sub: 'إيموجيك، رقم STC Bank، وتطلع من الحساب' },
+  { to: '/more/activity', icon: '📜', title: 'سجل النشاط', sub: 'مين سوّى وش. محد يقدر ينكر' },
+  { to: '/more/trash', icon: '🗑️', title: 'المحذوفات', sub: 'ترجّع أي مصروف انحذف خلال 30 يوم' },
+]
+
+export default function MoreMenu() {
+  return (
+    <main className="screen">
+      <h1>المزيد</h1>
+      <nav className="more-list" aria-label="المزيد">
+        {ITEMS.map(it => (
+          <Link key={it.to} to={it.to} className="more-item">
+            <span className="more-icon" aria-hidden="true">{it.icon}</span>
+            <span className="more-text">
+              <span>{it.title}</span>
+              <span className="muted small">{it.sub}</span>
+            </span>
+          </Link>
+        ))}
+      </nav>
+    </main>
+  )
+}
