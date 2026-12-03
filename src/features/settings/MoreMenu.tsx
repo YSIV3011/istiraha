@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import './settings.css'
 
 const ITEMS = [
+  { to: '/votes', icon: '🗳️', title: 'التصويت', sub: 'أي شي للاستراحة بـ500 أو أكثر يبيله 3 من 5' },
   { to: '/more/settings', icon: '⚙️', title: 'الإعدادات', sub: 'إيموجيك، رقم STC Bank، وتطلع من الحساب' },
   { to: '/more/activity', icon: '📜', title: 'سجل النشاط', sub: 'مين سوّى وش. محد يقدر ينكر' },
   { to: '/more/trash', icon: '🗑️', title: 'المحذوفات', sub: 'ترجّع أي مصروف انحذف خلال 30 يوم' },

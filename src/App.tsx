@@ -18,6 +18,8 @@ import OfflineBanner from './components/OfflineBanner'
 import BalancesScreen from './features/balances/BalancesScreen'
 import StockScreen from './features/stock/StockScreen'
 import './features/stock/StockSlot'
+import VotesScreen from './features/votes/VotesScreen'
+import './features/votes/VotesSlot'
 import { ToastProvider } from './components/Toast'
 
 function Placeholder({ title }: { title: string }) {
@@ -41,6 +43,7 @@ export function Shell() {
           <Route path="/expenses/:id" element={<ExpenseDetail />} />
           <Route path="/balances" element={<BalancesScreen />} />
           <Route path="/stock" element={<StockScreen />} />
+          <Route path="/votes" element={<VotesScreen />} />
           <Route path="/plans" element={<Placeholder title="الطلعات" />} />
           <Route path="/more" element={<MoreMenu />} />
           <Route path="/more/settings" element={<Settings />} />

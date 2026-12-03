@@ -1,4 +1,4 @@
-import { toActivity, toExpense, type ExpenseRow } from './supabaseRepo'
+import { toActivity, toExpense, toVote, type ExpenseRow } from './supabaseRepo'
 
 const base: ExpenseRow = {
   id: 'e1', title: 'فحم', total_h: 3000, category: 'supplies', payer_id: 'a', spent_at: '2026-12-03T19:00:00Z', split_method: 'equal',
@@ -32,5 +32,16 @@ describe('supabase row mapping', () => {
     const row = { id: 's1', name: 'ثلج', emoji: '🧊', level: 'out', sort: 11, updated_by: 'a', updated_at: '2026-12-03T19:00:00Z', deleted_at: null }
     const a = toActivity({ id: 'l2', at: '2026-12-03T19:00:00Z', actor_id: 'a', entity: 'stock', entity_id: 's1', action: 'update', before: null, after: row })
     expect(a.after).toEqual({ id: 's1', name: 'ثلج', emoji: '🧊', level: 'out', sort: 11, updatedBy: 'a', updatedAt: '2026-12-03T19:00:00Z' })
+  })
+
+  it('maps a vote row with its ballots', () => {
+    const v = toVote({
+      id: 'v1', title: 'مكيف', est_h: 120000, reason: 'الحر', link: null, requested_by: 'a', created_at: '2026-12-03T19:00:00Z',
+      closes_at: '2026-12-10T19:00:00Z', expense_id: null, vote_ballots: [{ member_id: 'a', choice: true }, { member_id: 'b', choice: false }],
+    })
+    expect(v).toEqual({
+      id: 'v1', title: 'مكيف', estH: 120000, reason: 'الحر', link: null, requestedBy: 'a', createdAt: '2026-12-03T19:00:00Z',
+      closesAt: '2026-12-10T19:00:00Z', expenseId: null, ballots: [{ memberId: 'a', choice: true }, { memberId: 'b', choice: false }],
+    })
   })
 })

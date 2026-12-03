@@ -1,7 +1,8 @@
 import type { Repo } from './repo'
 import { RESTORE_DAYS } from '../lib/rules'
 import { SEED_STOCK } from '../lib/stock'
-import type { ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, Member, NotifyKind, StockItem, TableName, Transfer } from './types'
+import { statusOf, VOTE_DAYS } from '../lib/votes'
+import type { ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, Member, NotifyKind, StockItem, TableName, Transfer, Vote } from './types'
 
 /** In-memory Repo: same rules as the database. Used by tests, e2e and demo mode (VITE_DATA=memory). */
 
@@ -26,6 +27,7 @@ export type MemoryState = {
   activity: ActivityEntry[]
   transfers: Transfer[]
   stock: (StockItem & { deletedAt: string | null })[]
+  votes: Vote[]
 }
 
 export type MemoryRepo = Repo & { state: MemoryState; notified: { kind: NotifyKind; id: string }[]; emit(table: TableName): void }
@@ -38,6 +40,7 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
   const now = opts.now ?? (() => new Date())
   const listeners = new Set<(t: TableName) => void>()
   const state: MemoryState = { setupDone: false, inviteCode: '', members: [], meId: null, attendance: [], expenses: [], activity: [], transfers: [],
+    votes: [],
     stock: SEED_STOCK.map((s, i) => ({ id: newId(), ...s, level: 'ok' as const, sort: i, updatedBy: null, updatedAt: now().toISOString(), deletedAt: null })) }
   const notified: { kind: NotifyKind; id: string }[] = []
   const emit = (table: TableName) => listeners.forEach(l => l(table))
@@ -160,17 +163,28 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
         shares: { ...d.shares }, items: clone(d.items ?? []),
       }
       const at = now().toISOString()
+      const existing = d.id ? findExpense(d.id) : undefined
+      if (d.id && (!existing || existing.deletedAt)) throw new Error('not_found')
+      const vote = fields.voteId ? state.votes.find(v => v.id === fields.voteId) : undefined
+      if (fields.voteId && (!vote || statusOf(vote, now()) !== 'approved')) throw new Error('bad_vote')
+      if (vote && vote.expenseId && vote.expenseId !== d.id) throw new Error('vote_used')
+      const linkVote = (expenseId: string) => {
+        state.votes.forEach(v => { if (v.expenseId === expenseId && v.id !== fields.voteId) v.expenseId = null })
+        if (vote) vote.expenseId = expenseId
+        emit('votes')
+      }
       if (d.id) {
-        const e = findExpense(d.id)
-        if (!e || e.deletedAt) throw new Error('not_found')
+        const e = existing!
         const before = clone(e)
         Object.assign(e, fields, { spentAt: d.spentAt || e.spentAt, source: d.source || e.source, updatedAt: at })
+        linkVote(e.id)
         log('expense', e.id, 'update', before, clone(e))
         emit('expenses')
         return e.id
       }
       const e: Expense = { id: newId(), ...fields, spentAt: d.spentAt || at, source: d.source || 'manual', createdBy: me, updatedAt: at, deletedAt: null }
       state.expenses.push(e)
+      linkVote(e.id)
       log('expense', e.id, 'create', null, clone(e))
       emit('expenses')
       return e.id
@@ -264,6 +278,38 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
       items.forEach(s => Object.assign(s, { level: 'ok', updatedBy: me, updatedAt: at }))
       emit('stock_items')
       return id
+    },
+
+    async votes() {
+      return clone([...state.votes].reverse())
+    },
+
+    async createVote(d) {
+      const me = requireMe()
+      const title = d.title.trim()
+      if (title.length < 1 || title.length > 80) throw new Error('bad_title')
+      if (!(d.estH > 0) || !Number.isInteger(d.estH)) throw new Error('bad_amount')
+      const at = now()
+      const v: Vote = {
+        id: newId(), title, estH: d.estH, reason: d.reason.trim().slice(0, 300), link: d.link?.trim() || null, requestedBy: me,
+        createdAt: at.toISOString(), closesAt: new Date(at.getTime() + VOTE_DAYS * 86_400_000).toISOString(), expenseId: null,
+        ballots: [{ memberId: me, choice: true }],
+      }
+      state.votes.push(v)
+      log('vote', v.id, 'create', null, clone(v))
+      emit('votes')
+      return v.id
+    },
+
+    async castBallot(voteId, choice) {
+      const me = requireMe()
+      const v = state.votes.find(x => x.id === voteId)
+      if (!v) throw new Error('not_found')
+      if (statusOf(v, now()) !== 'open') throw new Error('closed')
+      const b = v.ballots.find(x => x.memberId === me)
+      if (b) b.choice = choice
+      else v.ballots.push({ memberId: me, choice })
+      emit('vote_ballots')
     },
 
     async history(entityId) { return clone(state.activity.filter(a => a.entityId === entityId).sort(byNewest)) },

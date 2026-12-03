@@ -27,6 +27,9 @@
 .switch:checked { background: var(--owed); }
 .switch:checked::after { inset-inline-start: 23px; background: #06210F; }
 .switch-field .small { margin: 0; }
+.vote-pick { display: grid; gap: 6px; margin-top: 6px; }
+.vote-pick select { min-height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); padding: 0 12px; }
+.vote-ref { margin: 0; }
 .vote-warn { margin: 4px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 176, 32, 0.12); border: 1px solid rgba(255, 176, 32, 0.45); color: var(--warn); font-weight: 600; font-size: var(--fs-s); }
 
 .segmented { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }

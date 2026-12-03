@@ -127,9 +127,9 @@ describe('settings and activity', () => {
     expect(await within(log).findByText(/أنت سجّلت مصروف «فحم»/)).toBeInTheDocument()
   })
 
-  it('the المزيد menu links to settings, activity and trash', async () => {
+  it('the المزيد menu links to votes, settings, activity and trash', async () => {
     renderWithRepo(<Shell />, demo(), '/more')
-    for (const name of [/الإعدادات/, /سجل النشاط/, /المحذوفات/]) expect(await screen.findByRole('link', { name })).toBeInTheDocument()
+    for (const name of [/التصويت/, /الإعدادات/, /سجل النشاط/, /المحذوفات/]) expect(await screen.findByRole('link', { name })).toBeInTheDocument()
   })
 
   it('signing out clears the saved cache and returns to the join screen', async () => {

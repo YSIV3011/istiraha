@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import Money from '../../components/Money'
 import { qk } from '../../data/queries'
 import { useMe, useMembers, useRepo } from '../../data/RepoContext'
-import type { ActivityEntry, Expense, StockItem, Transfer } from '../../data/types'
+import type { ActivityEntry, Expense, StockItem, Transfer, Vote } from '../../data/types'
 import { LEVEL_LABEL } from '../../lib/stock'
 import { formatRiyadh } from '../../lib/time'
 import '../settings/settings.css'
@@ -26,7 +26,7 @@ export default function ActivityLog() {
 
   const describe = (en: ActivityEntry) => {
     const verb = VERBS[en.action][en.actorId === meId ? 1 : 0]
-    const snap = (en.after ?? en.before) as Expense | Transfer | StockItem | null
+    const snap = (en.after ?? en.before) as Expense | Transfer | StockItem | Vote | null
     if (en.entity === 'expense' && snap) {
       const e = snap as Expense
       return { text: `${name(en.actorId)} ${verb} مصروف «${e.title}»`, amountH: e.totalH, to: `/expenses/${en.entityId}` }
@@ -35,6 +35,11 @@ export default function ActivityLog() {
       const t = snap as Transfer
       const what = en.action === 'delete' ? 'تحويل (تراجع عنه)' : 'تحويل'
       return { text: `${name(en.actorId)} ${verb} ${what}: ${name(t.fromId)} لـ ${name(t.toId)}`, amountH: t.amountH, to: '/balances' }
+    }
+    if (en.entity === 'vote' && snap) {
+      const v = snap as Vote
+      const who = name(en.actorId)
+      return { text: `${who} ${en.actorId === meId ? 'طلبت' : 'طلب'} تصويت على «${v.title}»`, amountH: v.estH, to: '/votes' }
     }
     if (en.entity === 'stock' && snap) {
       const s = snap as StockItem

@@ -9,6 +9,7 @@ import { qk } from '../../data/queries'
 import { CATEGORY_EMOJI, CATEGORY_LABELS, type ActivityEntry, type Expense } from '../../data/types'
 import { needsVoteBadge } from '../../lib/rules'
 import { formatRiyadh } from '../../lib/time'
+import { useVotes } from '../votes/useVotes'
 import { useExpenseForm } from './ExpenseFormContext'
 import { expenseChanges, VERB } from './history'
 import './expenses.css'
@@ -54,6 +55,7 @@ export default function ExpenseDetail() {
   const { meId } = useMe()
   const expenses = useQuery({ queryKey: qk.expenses, queryFn: () => repo.expenses() })
   const history = useQuery({ queryKey: qk.history(id), queryFn: () => repo.history(id) })
+  const { data: votes = [] } = useVotes()
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -88,6 +90,7 @@ export default function ExpenseDetail() {
   }
 
   const shared = members.filter(m => (e.shares[m.id] ?? 0) > 0)
+  const vote = e.voteId ? votes.find(v => v.id === e.voteId) : undefined
   return (
     <main className="screen exp-detail">
       <Link to="/expenses" className="back">→ المصاريف</Link>
@@ -98,6 +101,8 @@ export default function ExpenseDetail() {
         <p className="muted">{e.payerId === meId ? 'أنت دفعت' : `دفعها ${nameOf(e.payerId)}`}، {CATEGORY_LABELS[e.category]}</p>
         <p className="muted small">{formatRiyadh(new Date(e.spentAt), 'datetime')}</p>
         {needsVoteBadge(e) && <span className="badge-warn">بدون تصويت</span>}
+        {vote && <Link to="/votes" className="muted small vote-ref">انشترى بتصويت «{vote.title}» ✓</Link>}
+        {vote && vote.estH !== e.totalH && <p className="muted small vote-ref">الفرق عن التقدير: <Money h={e.totalH - vote.estH} sign /></p>}
       </header>
 
       <section className="detail-card" aria-labelledby="shares-h">

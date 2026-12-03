@@ -7,9 +7,11 @@ import VoteWarning from '../../components/VoteWarning'
 import { useMe, useMembers, useRepo } from '../../data/RepoContext'
 import { CATEGORY_EMOJI, CATEGORY_LABELS, type Category, type ExpenseDraft, type Shares } from '../../data/types'
 import { defaultParticipants } from '../../lib/attendance'
-import { parseSAR } from '../../lib/money'
+import { formatSAR, parseSAR } from '../../lib/money'
 import { VOTE_THRESHOLD_H } from '../../lib/rules'
 import { computeShares } from '../../lib/split'
+import { statusOf } from '../../lib/votes'
+import { useVotes } from '../votes/useVotes'
 import { useTonight } from '../attendance/useTonight'
 import './expenses.css'
 
@@ -30,6 +32,7 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
   const { data: members = [] } = useMembers()
   const { meId } = useMe()
   const { attendance } = useTonight()
+  const { data: votes = [] } = useVotes()
   const order = members.map(m => m.id)
   const editing = !!prefill.id
 
@@ -44,6 +47,7 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
   const [custom, setCustom] = useState<Record<string, string>>(() =>
     startCustom ? Object.fromEntries(Object.entries(prefill.shares!).map(([k, v]) => [k, hToInput(v)])) : {})
   const [note, setNote] = useState(prefill.note ?? '')
+  const [voteId, setVoteId] = useState<string | null>(prefill.voteId ?? null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -55,7 +59,15 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
   const customH = (id: string) => (custom[id]?.trim() ? parseSAR(custom[id]) : 0)
   const customBad = method === 'custom' && participants.some(id => customH(id) === null)
   const remainingH = (totalH ?? 0) - participants.reduce((s, id) => s + (customH(id) ?? 0), 0)
-  const needsVote = forApartment && totalH !== null && totalH >= VOTE_THRESHOLD_H && !prefill.voteId
+  const needsVote = forApartment && totalH !== null && totalH >= VOTE_THRESHOLD_H && !voteId
+  // Approved votes nobody has logged yet, plus the one this expense already uses.
+  const voteChoices = votes.filter(v => v.id === voteId || (!v.expenseId && statusOf(v, new Date()) === 'approved'))
+  const pickVote = (id: string) => {
+    const v = votes.find(x => x.id === id)
+    setVoteId(v ? v.id : null)
+    if (v && !amount.trim()) setAmount(hToInput(v.estH))
+    if (v && !title.trim()) setTitle(v.title)
+  }
   const canSave = totalH !== null && participants.length > 0 && !busy && (method === 'equal' || (!customBad && remainingH === 0))
 
   const nameOf = (id: string) => (id === meId ? 'أنت' : members.find(m => m.id === id)?.name ?? '')
@@ -83,7 +95,7 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
       totalH, category, payerId: payer,
       spentAt: prefill.spentAt ?? new Date().toISOString(),
       splitMethod: keepItems ? 'items' : method,
-      forApartment, voteId: prefill.voteId ?? null, receiptPath: prefill.receiptPath ?? null,
+      forApartment, voteId: forApartment ? voteId : null, receiptPath: prefill.receiptPath ?? null,
       note: note.trim(), source: prefill.source ?? 'manual', shares, items: prefill.items ?? [],
     }
     setBusy(true)
@@ -97,6 +109,7 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
     } catch (err) {
       const code = (err as Error).message
       if (code === 'not_found') toast('أحد حذفها قبلك 🤷', 'err')
+      else if (code === 'vote_used' || code === 'bad_vote') setError('هالتصويت انربط بمصروف ثاني أو ما انقبل. اختر غيره أو شيله.')
       else if (code === 'shares_mismatch') setError('المجموع ما يطابق المبلغ')
       else {
         setError('اللي كتبته باقي. جرّب مرة ثانية لما يرجع النت.')
@@ -153,6 +166,15 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
             <input type="checkbox" role="switch" className="switch" checked={forApartment} onChange={e => setForApartment(e.target.checked)} />
           </label>
           <p className="muted small">أغراض للشقة نفسها. تنقسم على الخمسة كلهم.</p>
+          {forApartment && voteChoices.length > 0 && (
+            <div className="vote-pick">
+              <label htmlFor="xform-vote" className="field-label">مربوط بتصويت</label>
+              <select id="xform-vote" value={voteId ?? ''} onChange={e => pickVote(e.target.value)}>
+                <option value="">بدون تصويت</option>
+                {voteChoices.map(v => <option key={v.id} value={v.id}>{v.title} ({formatSAR(v.estH)})</option>)}
+              </select>
+            </div>
+          )}
           {needsVote && <VoteWarning />}
         </div>
 

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Repo } from './repo'
 import { RESTORE_DAYS } from '../lib/rules'
-import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, JoinMember, Member, StockItem, StockLevel, Transfer } from './types'
+import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, JoinMember, Member, StockItem, StockLevel, Transfer, Vote } from './types'
 
 /** Supabase-backed Repo. Every write is an RPC; reads go through row-level security. */
 
@@ -61,12 +61,23 @@ export const toStockItem = (r: StockRow): StockItem => ({
   id: r.id, name: r.name, emoji: r.emoji, level: r.level, sort: r.sort, updatedBy: r.updated_by, updatedAt: r.updated_at,
 })
 
+type VoteRow = {
+  id: string; title: string; est_h: number; reason: string; link: string | null; requested_by: string; created_at: string
+  closes_at: string; expense_id: string | null; vote_ballots?: { member_id: string; choice: boolean }[]
+}
+export const toVote = (r: VoteRow): Vote => ({
+  id: r.id, title: r.title, estH: Number(r.est_h), reason: r.reason ?? '', link: r.link, requestedBy: r.requested_by,
+  createdAt: r.created_at, closesAt: r.closes_at, expenseId: r.expense_id,
+  ballots: (r.vote_ballots ?? []).map(b => ({ memberId: b.member_id, choice: b.choice })),
+})
+
 type ActivityRow = { id: string; at: string; actor_id: string | null; entity: string; entity_id: string; action: ActivityEntry['action']; before: unknown; after: unknown }
 const snapshot = (entity: string, x: unknown) => {
   if (!x) return null
   if (entity === 'expense') return toExpense(x as ExpenseRow)
   if (entity === 'transfer') return toTransfer(x as TransferRow)
   if (entity === 'stock') return toStockItem(x as StockRow)
+  if (entity === 'vote') return toVote(x as VoteRow)
   return x
 }
 export function toActivity(r: ActivityRow): ActivityEntry {
@@ -193,6 +204,16 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
     addStockItem: async (name, emoji) => { await rpc('add_stock_item', { p_name: name, p_emoji: emoji }) },
     removeStockItem: async id => { await rpc('remove_stock_item', { p_id: id }) },
     buyStock: (itemIds, d) => rpc<string>('buy_stock', { p_item_ids: itemIds, p_expense: { ...d, id: '' } }),
+
+    async votes() {
+      await ensureSession()
+      const { data, error } = await sb.from('votes').select('*, vote_ballots(member_id, choice)').order('created_at', { ascending: false })
+      if (error) throw rpcError(error)
+      return (data as VoteRow[]).map(toVote)
+    },
+
+    createVote: d => rpc<string>('create_vote', { p: d }),
+    castBallot: async (voteId, choice) => { await rpc('cast_ballot', { p_vote: voteId, p_choice: choice }) },
 
     async history(entityId) {
       await ensureSession()

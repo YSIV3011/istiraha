@@ -1,4 +1,4 @@
-import type { ActivityEntry, Attendance, AttendanceStatus, ClaimResult, Expense, ExpenseDraft, Transfer, JoinMember, Member, NotifyKind, StockItem, StockLevel, TableName } from './types'
+import type { ActivityEntry, Attendance, AttendanceStatus, ClaimResult, Expense, ExpenseDraft, Transfer, JoinMember, Member, NotifyKind, StockItem, StockLevel, TableName, Vote } from './types'
 
 export interface AuthRepo {
   groupStatus(): Promise<'empty' | 'ready'>
@@ -28,7 +28,7 @@ export interface ExpensesRepo {
   expenses(): Promise<Expense[]>
   /** Deleted in the last 30 days, most recently deleted first. */
   trash(): Promise<Expense[]>
-  /** Creates (no id) or updates. Throws 'shares_mismatch' | 'not_found'. Returns the id. */
+  /** Creates (no id) or updates. Throws 'shares_mismatch' | 'not_found' | 'bad_vote' (vote not approved) | 'vote_used' (linked to another expense). Returns the id. */
   saveExpense(d: ExpenseDraft): Promise<string>
   /** Soft delete. Throws 'not_found' if already gone. */
   deleteExpense(id: string): Promise<void>
@@ -61,9 +61,18 @@ export interface StockRepo {
   buyStock(itemIds: string[], d: ExpenseDraft): Promise<string>
 }
 
+export interface VotesRepo {
+  /** Newest first, with every ballot. */
+  votes(): Promise<Vote[]>
+  /** Also casts the requester's yes. Throws 'bad_title' | 'bad_amount'. */
+  createVote(d: { title: string; estH: number; reason: string; link: string | null }): Promise<string>
+  /** One ballot per member, changeable while open. Throws 'closed' once decided or expired. */
+  castBallot(voteId: string, choice: boolean): Promise<void>
+}
+
 export interface CoreRepo {
   subscribe(onChange: (table: TableName) => void): () => void
   notify(kind: NotifyKind, id: string): Promise<void>
 }
 
-export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, TransfersRepo, StockRepo, CoreRepo {}
+export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, TransfersRepo, StockRepo, VotesRepo, CoreRepo {}
