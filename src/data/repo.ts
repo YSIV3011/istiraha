@@ -1,4 +1,4 @@
-import type { ActivityEntry, Attendance, AttendanceStatus, ClaimResult, Expense, ExpenseDraft, JoinMember, Member, NotifyKind, TableName } from './types'
+import type { ActivityEntry, Attendance, AttendanceStatus, ClaimResult, Expense, ExpenseDraft, Transfer, JoinMember, Member, NotifyKind, TableName } from './types'
 
 export interface AuthRepo {
   groupStatus(): Promise<'empty' | 'ready'>
@@ -40,9 +40,18 @@ export interface ExpensesRepo {
   activity(limit: number): Promise<ActivityEntry[]>
 }
 
+export interface TransfersRepo {
+  /** Live transfers, newest first. */
+  transfers(): Promise<Transfer[]>
+  /** Counts the moment the sender records it. Throws 'bad_transfer' for a zero amount or a self transfer. */
+  addTransfer(fromId: string, toId: string, amountH: number): Promise<string>
+  /** Undo. Throws 'not_found' if already undone. */
+  deleteTransfer(id: string): Promise<void>
+}
+
 export interface CoreRepo {
   subscribe(onChange: (table: TableName) => void): () => void
   notify(kind: NotifyKind, id: string): Promise<void>
 }
 
-export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, CoreRepo {}
+export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, TransfersRepo, CoreRepo {}

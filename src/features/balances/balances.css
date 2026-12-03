@@ -1,0 +1,35 @@
+.net-hero { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 22px 16px 20px; margin-bottom: 18px; border-radius: 24px;
+  background: var(--card); border: 1px solid var(--line); }
+.net-hero.pos { border-color: rgba(57, 255, 136, 0.5); box-shadow: 0 0 40px rgba(57, 255, 136, 0.12) inset; }
+.net-hero.neg { border-color: rgba(255, 61, 129, 0.5); box-shadow: 0 0 40px rgba(255, 61, 129, 0.12) inset; }
+.net-label { font-weight: 700; color: var(--muted); }
+.net-amount { font-size: var(--fs-neon); font-weight: 700; line-height: 1.1; }
+.net-hero.pos .net-amount { color: var(--owed); text-shadow: 0 0 22px rgba(57, 255, 136, 0.45); }
+.net-hero.neg .net-amount { color: var(--owe); text-shadow: 0 0 22px rgba(255, 61, 129, 0.45); }
+.net-verdict { font-size: var(--fs-s); color: var(--muted); max-width: 30ch; }
+
+.tabs-row { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); margin-bottom: 10px; }
+.tabs-row [role='tab'] { min-height: 42px; border: 0; border-radius: 10px; background: transparent; font-weight: 700; color: var(--muted); }
+.tabs-row [role='tab'][aria-selected='true'] { background: var(--card-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+.tab-hint { margin: 0 4px 10px; }
+.section-h { margin: 22px 4px 10px; font-size: var(--fs-s); font-weight: 600; color: var(--muted); }
+
+.debt-list, .net-list, .transfer-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.debt-row { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: var(--r-card); background: var(--card); border: 1px solid var(--line); }
+.debt-row.mine { border-color: rgba(255, 61, 129, 0.45); }
+.debt-row.to-me { border-color: rgba(57, 255, 136, 0.35); }
+.debt-avatars { display: flex; align-items: center; gap: 2px; flex: none; }
+.debt-arrow { color: var(--muted); font-size: 14px; }
+.debt-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-weight: 600; }
+.debt-text .money { font-weight: 700; }
+.net-list li, .transfer-list li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--card); }
+.net-name { flex: 1; font-weight: 600; }
+.net-list .money { font-weight: 700; }
+.transfer-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-weight: 600; }
+
+.settle { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.settle-steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; color: var(--muted); }
+.settle-copy { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
+.settle-copy .btn { font-size: var(--fs-s); }
+.settle-phone { margin: -8px 0 0; text-align: center; }
+.settle-confirm { width: 100%; min-height: 54px; }

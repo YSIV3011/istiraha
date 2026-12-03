@@ -12,6 +12,7 @@ import { ExpenseFormProvider, useExpenseForm } from './features/expenses/Expense
 import ExpenseList from './features/expenses/ExpenseList'
 import Trash from './features/expenses/Trash'
 import More from './features/more/More'
+import BalancesScreen from './features/balances/BalancesScreen'
 import { ToastProvider } from './components/Toast'
 
 function Placeholder({ title }: { title: string }) {
@@ -32,6 +33,7 @@ export function Shell() {
           <Route path="/" element={<Home />} />
           <Route path="/expenses" element={<ExpenseList />} />
           <Route path="/expenses/:id" element={<ExpenseDetail />} />
+          <Route path="/balances" element={<BalancesScreen />} />
           <Route path="/stock" element={<Placeholder title="الأغراض" />} />
           <Route path="/plans" element={<Placeholder title="الطلعات" />} />
           <Route path="/more" element={<More />} />

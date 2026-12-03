@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Repo } from './repo'
 import { RESTORE_DAYS } from '../lib/rules'
-import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, JoinMember, Member } from './types'
+import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, JoinMember, Member, Transfer } from './types'
 
 /** Supabase-backed Repo. Every write is an RPC; reads go through row-level security. */
 
@@ -51,8 +51,18 @@ export function toExpense(r: ExpenseRow): Expense {
   }
 }
 
+type TransferRow = { id: string; from_id: string; to_id: string; amount_h: number; created_at: string; created_by: string | null; deleted_at: string | null }
+export const toTransfer = (r: TransferRow): Transfer => ({
+  id: r.id, fromId: r.from_id, toId: r.to_id, amountH: Number(r.amount_h), createdAt: r.created_at, createdBy: r.created_by ?? '', deletedAt: r.deleted_at,
+})
+
 type ActivityRow = { id: string; at: string; actor_id: string | null; entity: string; entity_id: string; action: ActivityEntry['action']; before: unknown; after: unknown }
-const snapshot = (entity: string, x: unknown) => (entity === 'expense' && x ? toExpense(x as ExpenseRow) : x ?? null)
+const snapshot = (entity: string, x: unknown) => {
+  if (!x) return null
+  if (entity === 'expense') return toExpense(x as ExpenseRow)
+  if (entity === 'transfer') return toTransfer(x as TransferRow)
+  return x
+}
 export function toActivity(r: ActivityRow): ActivityEntry {
   return { id: r.id, at: r.at, actorId: r.actor_id, entity: r.entity, entityId: r.entity_id, action: r.action, before: snapshot(r.entity, r.before), after: snapshot(r.entity, r.after) }
 }
@@ -149,6 +159,21 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
     saveExpense: d => rpc<string>('save_expense', { p: { ...d, id: d.id ?? '' } }),
     deleteExpense: async id => { await rpc('delete_expense', { p_id: id }) },
     restoreExpense: async id => { await rpc('restore_expense', { p_id: id }) },
+
+    async transfers() {
+      await ensureSession()
+      const { data, error } = await sb.from('transfers').select('id, from_id, to_id, amount_h, created_at, created_by, deleted_at')
+        .is('deleted_at', null).order('created_at', { ascending: false })
+      if (error) throw rpcError(error)
+      return (data as TransferRow[]).map(toTransfer)
+    },
+
+    async addTransfer(fromId, toId, amountH) {
+      if (!(amountH > 0) || fromId === toId) throw new RepoError('bad_transfer')
+      return rpc<string>('add_transfer', { p_from: fromId, p_to: toId, p_amount: amountH })
+    },
+
+    deleteTransfer: async id => { await rpc('delete_transfer', { p_id: id }) },
 
     async history(entityId) {
       await ensureSession()

@@ -37,11 +37,17 @@ export function useMe() {
   return { meId: meId.data ?? null, me, isLoading: meId.isLoading || members.isLoading }
 }
 
-/** Keep every screen live: any table change invalidates the queries that read it. */
+/**
+ * Keep every screen live: any table change refetches the queries that read it.
+ * A load already in flight may have read the data before the change, and React Query
+ * does not restart a first load on invalidate, so cancel it first and fetch again.
+ */
 export function useRealtime() {
   const repo = useRepo()
   const qc = useQueryClient()
   useEffect(() => repo.subscribe(table => {
-    for (const key of TABLE_KEYS[table] ?? [[table]]) qc.invalidateQueries({ queryKey: key })
+    for (const key of TABLE_KEYS[table] ?? [[table]]) {
+      void qc.cancelQueries({ queryKey: key }).then(() => qc.invalidateQueries({ queryKey: key }))
+    }
   }), [repo, qc])
 }

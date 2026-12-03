@@ -1,6 +1,6 @@
 import type { Repo } from './repo'
 import { RESTORE_DAYS } from '../lib/rules'
-import type { ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, Member, NotifyKind, TableName } from './types'
+import type { ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, Member, NotifyKind, TableName, Transfer } from './types'
 
 /** In-memory Repo: same rules as the database. Used by tests, e2e and demo mode (VITE_DATA=memory). */
 
@@ -23,6 +23,7 @@ export type MemoryState = {
   attendance: Attendance[]
   expenses: Expense[]
   activity: ActivityEntry[]
+  transfers: Transfer[]
 }
 
 export type MemoryRepo = Repo & { state: MemoryState; notified: { kind: NotifyKind; id: string }[]; emit(table: TableName): void }
@@ -34,7 +35,7 @@ const normCode = (c: string) => c.trim().toUpperCase()
 export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empty' } = {}): MemoryRepo {
   const now = opts.now ?? (() => new Date())
   const listeners = new Set<(t: TableName) => void>()
-  const state: MemoryState = { setupDone: false, inviteCode: '', members: [], meId: null, attendance: [], expenses: [], activity: [] }
+  const state: MemoryState = { setupDone: false, inviteCode: '', members: [], meId: null, attendance: [], expenses: [], activity: [], transfers: [] }
   const notified: { kind: NotifyKind; id: string }[] = []
   const emit = (table: TableName) => listeners.forEach(l => l(table))
   const publicMember = ({ pin: _p, fails: _f, lockedUntil: _l, ...m }: MemberRow): Member => m
@@ -186,6 +187,30 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
       e.updatedAt = now().toISOString()
       log('expense', id, 'restore', null, clone(e))
       emit('expenses')
+    },
+
+    async transfers() {
+      return clone(state.transfers.filter(t => !t.deletedAt).reverse())
+    },
+
+    async addTransfer(fromId, toId, amountH) {
+      const me = requireMe()
+      if (!(amountH > 0) || !Number.isInteger(amountH) || fromId === toId) throw new Error('bad_transfer')
+      const t: Transfer = { id: newId(), fromId, toId, amountH, createdAt: now().toISOString(), createdBy: me, deletedAt: null }
+      state.transfers.push(t)
+      log('transfer', t.id, 'create', null, clone(t))
+      emit('transfers')
+      return t.id
+    },
+
+    async deleteTransfer(id) {
+      requireMe()
+      const t = state.transfers.find(x => x.id === id)
+      if (!t || t.deletedAt) throw new Error('not_found')
+      const before = clone(t)
+      t.deletedAt = now().toISOString()
+      log('transfer', id, 'delete', before, null)
+      emit('transfers')
     },
 
     async history(entityId) { return clone(state.activity.filter(a => a.entityId === entityId).sort(byNewest)) },

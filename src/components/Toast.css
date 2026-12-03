@@ -1,6 +1,6 @@
-.toast-slot { position: fixed; z-index: 60; inset-inline: 16px; bottom: calc(var(--tabbar-h) + var(--safe-b) + 92px); display: flex; justify-content: center; pointer-events: none; }
+.toast-slot { position: fixed; z-index: 60; inset-inline: 16px; top: calc(var(--safe-t) + 12px); display: flex; justify-content: center; pointer-events: none; }
 .toast { max-width: 520px; padding: 12px 18px; border-radius: 16px; background: #26262F; border: 1px solid var(--line); color: var(--text);
   font-weight: 600; font-size: var(--fs-s); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); animation: toast-in 180ms ease-out; }
 .toast-ok { border-color: rgba(57, 255, 136, 0.45); }
 .toast-err { border-color: rgba(255, 61, 129, 0.6); }
-@keyframes toast-in { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes toast-in { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
