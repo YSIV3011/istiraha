@@ -1,0 +1,7 @@
+.avatar { --avatar-size: 52px; width: var(--avatar-size); height: var(--avatar-size); flex: none; border-radius: 50%; display: grid; place-items: center;
+  font-size: calc(var(--avatar-size) * 0.5); line-height: 1; background: var(--card-2); border: 3px solid var(--line); transition: border-color 200ms, box-shadow 200ms, opacity 200ms; }
+.avatar.ring-owed { border-color: var(--owed); box-shadow: 0 0 14px rgba(57, 255, 136, 0.45); }
+.avatar.ring-accent { border-color: var(--accent); box-shadow: 0 0 14px rgba(168, 85, 247, 0.45); }
+.avatar.ring-owe { border-color: var(--owe); }
+.avatar.ring-warn { border-color: var(--warn); }
+.avatar.dim { opacity: 0.38; filter: grayscale(0.7); }

@@ -1,5 +1,6 @@
 import type { Shares } from '../lib/split'
-export type { Shares }
+import type { Attendance, AttendanceStatus } from '../lib/attendance'
+export type { Shares, Attendance, AttendanceStatus }
 
 export type Category = 'food' | 'drinks' | 'supplies' | 'cleaning' | 'maintenance' | 'outing' | 'fun' | 'other'
 export const CATEGORY_LABELS: Record<Category, string> = {

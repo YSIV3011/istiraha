@@ -1,5 +1,5 @@
 import type { Repo } from './repo'
-import type { ClaimResult, Member, NotifyKind, TableName } from './types'
+import type { Attendance, ClaimResult, Member, NotifyKind, TableName } from './types'
 
 /** In-memory Repo: same rules as the database. Used by tests, e2e and demo mode (VITE_DATA=memory). */
 
@@ -19,6 +19,7 @@ export type MemoryState = {
   inviteCode: string
   members: MemberRow[]
   meId: string | null
+  attendance: Attendance[]
 }
 
 export type MemoryRepo = Repo & { state: MemoryState; notified: { kind: NotifyKind; id: string }[]; emit(table: TableName): void }
@@ -30,7 +31,7 @@ const normCode = (c: string) => c.trim().toUpperCase()
 export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empty' } = {}): MemoryRepo {
   const now = opts.now ?? (() => new Date())
   const listeners = new Set<(t: TableName) => void>()
-  const state: MemoryState = { setupDone: false, inviteCode: '', members: [], meId: null }
+  const state: MemoryState = { setupDone: false, inviteCode: '', members: [], meId: null, attendance: [] }
   const notified: { kind: NotifyKind; id: string }[] = []
   const emit = (table: TableName) => listeners.forEach(l => l(table))
   const publicMember = ({ pin: _p, fails: _f, lockedUntil: _l, ...m }: MemberRow): Member => m
@@ -44,6 +45,11 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
     state.members = makeMembers(DEMO_MEMBERS)
     state.members.forEach(m => { m.pin = '1234' })
     state.meId = state.members[0].id
+  }
+
+  const requireMe = () => {
+    if (!state.meId) throw new Error('not_member')
+    return state.meId
   }
 
   const repo: MemoryRepo = {
@@ -94,11 +100,21 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
     async members() { return [...state.members].sort((a, b) => a.sort - b.sort).map(publicMember) },
 
     async updateMe(patch) {
-      const m = state.members.find(x => x.id === state.meId)
-      if (!m) throw new Error('not_member')
+      const m = state.members.find(x => x.id === requireMe())!
       if (patch.emoji !== undefined) m.emoji = patch.emoji
       if (patch.stcPhone !== undefined) m.stcPhone = patch.stcPhone
       emit('members')
+    },
+
+    async attendance(day) { return state.attendance.filter(a => a.day === day).map(a => ({ ...a })) },
+
+    async setAttendance(day, status, eta) {
+      const memberId = requireMe()
+      const row: Attendance = { memberId, day, status, eta: eta || null }
+      const i = state.attendance.findIndex(a => a.memberId === memberId && a.day === day)
+      if (i >= 0) state.attendance[i] = row
+      else state.attendance.push(row)
+      emit('attendance')
     },
 
     subscribe(onChange) {

@@ -12,3 +12,9 @@ a { color: inherit; text-decoration: none; }
 .money { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .money-owed { color: var(--owed); }
 .money-owe { color: var(--owe); }
+.btn { min-height: 48px; padding: 0 20px; border-radius: 14px; border: 1px solid transparent; font-weight: 700; font-size: var(--fs-m);
+  display: inline-flex; align-items: center; justify-content: center; }
+.btn-primary { background: var(--owed); color: #06210F; }
+.btn-primary:disabled { background: var(--card-2); color: var(--muted); }
+.btn:active:not(:disabled) { transform: scale(0.98); }
+.btn-ghost { background: transparent; color: var(--text); border-color: var(--line); }

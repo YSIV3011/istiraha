@@ -7,12 +7,6 @@
 .auth-error { margin: 0; color: var(--owe); font-weight: 600; }
 .small { font-size: var(--fs-xs); }
 
-.btn { min-height: 48px; padding: 0 20px; border-radius: 14px; border: 1px solid transparent; font-weight: 700; font-size: var(--fs-m);
-  display: inline-flex; align-items: center; justify-content: center; }
-.btn-primary { background: var(--owed); color: #06210F; }
-.btn-primary:disabled { background: var(--card-2); color: var(--muted); }
-.btn-ghost { background: transparent; color: var(--text); border-color: var(--line); }
-
 .code-input, .setup-row input { min-height: 52px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); padding: 0 16px; }
 .code-input { text-align: center; font-size: 28px; font-weight: 700; letter-spacing: 0.3em; }
 .code-input:focus, .setup-row input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.25); }

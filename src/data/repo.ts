@@ -1,4 +1,4 @@
-import type { ClaimResult, JoinMember, Member, NotifyKind, TableName } from './types'
+import type { Attendance, AttendanceStatus, ClaimResult, JoinMember, Member, NotifyKind, TableName } from './types'
 
 export interface AuthRepo {
   groupStatus(): Promise<'empty' | 'ready'>
@@ -17,9 +17,15 @@ export interface MembersRepo {
   updateMe(patch: { emoji?: string; stcPhone?: string | null }): Promise<void>
 }
 
+export interface AttendanceRepo {
+  attendance(day: string): Promise<Attendance[]>
+  /** Sets the current member's status for that attendance day. */
+  setAttendance(day: string, status: AttendanceStatus, eta: string | null): Promise<void>
+}
+
 export interface CoreRepo {
   subscribe(onChange: (table: TableName) => void): () => void
   notify(kind: NotifyKind, id: string): Promise<void>
 }
 
-export interface Repo extends AuthRepo, MembersRepo, CoreRepo {}
+export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, CoreRepo {}

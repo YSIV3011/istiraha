@@ -6,6 +6,7 @@ import type { Repo } from './data/repo'
 import BottomTabs from './components/BottomTabs'
 import Fab from './components/Fab'
 import Gate from './features/auth/Gate'
+import Home from './features/home/Home'
 
 function Placeholder({ title }: { title: string }) {
   return <main className="screen"><h1>{title}</h1></main>
@@ -16,7 +17,7 @@ export function Shell() {
   return (
     <>
       <Routes>
-        <Route path="/" element={<Placeholder title="استراحة" />} />
+        <Route path="/" element={<Home />} />
         <Route path="/expenses" element={<Placeholder title="المصاريف" />} />
         <Route path="/stock" element={<Placeholder title="الأغراض" />} />
         <Route path="/plans" element={<Placeholder title="الطلعات" />} />

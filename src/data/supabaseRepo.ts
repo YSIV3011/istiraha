@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Repo } from './repo'
-import type { ClaimResult, JoinMember, Member } from './types'
+import type { Attendance, AttendanceStatus, ClaimResult, JoinMember, Member } from './types'
 
 /** Supabase-backed Repo. Every write is an RPC; reads go through row-level security. */
 
@@ -19,6 +19,9 @@ export function rpcError(e: { message?: string } | null): RepoError {
 
 type MemberRow = { id: string; name: string; emoji: string; stc_phone: string | null; sort: number }
 export const toMember = (r: MemberRow): Member => ({ id: r.id, name: r.name, emoji: r.emoji, stcPhone: r.stc_phone, sort: r.sort })
+
+type AttendanceRow = { member_id: string; day: string; status: AttendanceStatus; eta: string | null }
+const toAttendance = (r: AttendanceRow): Attendance => ({ memberId: r.member_id, day: r.day, status: r.status, eta: r.eta })
 
 export function createSupabaseRepo(sb: SupabaseClient): Repo {
   let sessionReady: Promise<void> | null = null
@@ -78,6 +81,17 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
 
     async updateMe(patch) {
       await rpc('update_me', { p: patch })
+    },
+
+    async attendance(day) {
+      await ensureSession()
+      const { data, error } = await sb.from('attendance').select('member_id, day, status, eta').eq('day', day)
+      if (error) throw rpcError(error)
+      return (data as AttendanceRow[]).map(toAttendance)
+    },
+
+    async setAttendance(day, status, eta) {
+      await rpc('set_attendance', { p_day: day, p_status: status, p_eta: eta })
     },
 
     subscribe(onChange) {
