@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Repo } from './repo'
-import type { Attendance, AttendanceStatus, ClaimResult, JoinMember, Member } from './types'
+import { RESTORE_DAYS } from '../lib/rules'
+import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, JoinMember, Member } from './types'
 
 /** Supabase-backed Repo. Every write is an RPC; reads go through row-level security. */
 
@@ -22,6 +23,41 @@ export const toMember = (r: MemberRow): Member => ({ id: r.id, name: r.name, emo
 
 type AttendanceRow = { member_id: string; day: string; status: AttendanceStatus; eta: string | null }
 const toAttendance = (r: AttendanceRow): Attendance => ({ memberId: r.member_id, day: r.day, status: r.status, eta: r.eta })
+
+type ItemRow = { name: string; qty: number; price_h: number; member_ids: string[]; sort?: number }
+/** A row from `expenses` (with nested shares/items) or an `expense_snapshot()` JSON from the activity log. */
+export type ExpenseRow = {
+  id: string; title: string; total_h: number; category: Category; payer_id: string; spent_at: string
+  split_method: Expense['splitMethod']; for_apartment: boolean; vote_id: string | null; receipt_path: string | null
+  note: string; source: Expense['source']; created_by: string | null; updated_at: string; deleted_at: string | null
+  expense_shares?: { member_id: string; share_h: number }[]
+  expense_items?: ItemRow[]
+  shares?: Record<string, number>
+  items?: { name: string; qty: number; priceH: number; memberIds: string[] }[]
+}
+
+export function toExpense(r: ExpenseRow): Expense {
+  const shares = r.shares
+    ? Object.fromEntries(Object.entries(r.shares).map(([k, v]) => [k, Number(v)]))
+    : Object.fromEntries((r.expense_shares ?? []).map(s => [s.member_id, Number(s.share_h)]))
+  const items: ExpenseItem[] = r.items
+    ? r.items.map(i => ({ name: i.name, qty: Number(i.qty), priceH: Number(i.priceH), memberIds: i.memberIds }))
+    : [...(r.expense_items ?? [])].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
+      .map(i => ({ name: i.name, qty: Number(i.qty), priceH: Number(i.price_h), memberIds: i.member_ids }))
+  return {
+    id: r.id, title: r.title, totalH: Number(r.total_h), category: r.category, payerId: r.payer_id, spentAt: r.spent_at,
+    splitMethod: r.split_method, forApartment: r.for_apartment, voteId: r.vote_id, receiptPath: r.receipt_path,
+    note: r.note ?? '', source: r.source, shares, items, createdBy: r.created_by ?? '', updatedAt: r.updated_at, deletedAt: r.deleted_at,
+  }
+}
+
+type ActivityRow = { id: string; at: string; actor_id: string | null; entity: string; entity_id: string; action: ActivityEntry['action']; before: unknown; after: unknown }
+const snapshot = (entity: string, x: unknown) => (entity === 'expense' && x ? toExpense(x as ExpenseRow) : x ?? null)
+export function toActivity(r: ActivityRow): ActivityEntry {
+  return { id: r.id, at: r.at, actorId: r.actor_id, entity: r.entity, entityId: r.entity_id, action: r.action, before: snapshot(r.entity, r.before), after: snapshot(r.entity, r.after) }
+}
+
+const EXPENSE_SELECT = '*, expense_shares(member_id, share_h), expense_items(name, qty, price_h, member_ids, sort)'
 
 export function createSupabaseRepo(sb: SupabaseClient): Repo {
   let sessionReady: Promise<void> | null = null
@@ -92,6 +128,40 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
 
     async setAttendance(day, status, eta) {
       await rpc('set_attendance', { p_day: day, p_status: status, p_eta: eta })
+    },
+
+    async expenses() {
+      await ensureSession()
+      const { data, error } = await sb.from('expenses').select(EXPENSE_SELECT).is('deleted_at', null).order('spent_at', { ascending: false })
+      if (error) throw rpcError(error)
+      return (data as ExpenseRow[]).map(toExpense)
+    },
+
+    async trash() {
+      await ensureSession()
+      const since = new Date(Date.now() - RESTORE_DAYS * 86_400_000).toISOString()
+      const { data, error } = await sb.from('expenses').select(EXPENSE_SELECT).not('deleted_at', 'is', null).gt('deleted_at', since)
+        .order('deleted_at', { ascending: false })
+      if (error) throw rpcError(error)
+      return (data as ExpenseRow[]).map(toExpense)
+    },
+
+    saveExpense: d => rpc<string>('save_expense', { p: { ...d, id: d.id ?? '' } }),
+    deleteExpense: async id => { await rpc('delete_expense', { p_id: id }) },
+    restoreExpense: async id => { await rpc('restore_expense', { p_id: id }) },
+
+    async history(entityId) {
+      await ensureSession()
+      const { data, error } = await sb.from('activity_log').select('*').eq('entity_id', entityId).order('at', { ascending: false })
+      if (error) throw rpcError(error)
+      return (data as ActivityRow[]).map(toActivity)
+    },
+
+    async activity(limit) {
+      await ensureSession()
+      const { data, error } = await sb.from('activity_log').select('*').order('at', { ascending: false }).limit(limit)
+      if (error) throw rpcError(error)
+      return (data as ActivityRow[]).map(toActivity)
     },
 
     subscribe(onChange) {

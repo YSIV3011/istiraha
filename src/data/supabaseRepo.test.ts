@@ -1,0 +1,30 @@
+import { toActivity, toExpense, type ExpenseRow } from './supabaseRepo'
+
+const base: ExpenseRow = {
+  id: 'e1', title: 'فحم', total_h: 3000, category: 'supplies', payer_id: 'a', spent_at: '2026-12-03T19:00:00Z', split_method: 'equal',
+  for_apartment: false, vote_id: null, receipt_path: null, note: '', source: 'manual', created_by: 'a',
+  updated_at: '2026-12-03T19:00:00Z', deleted_at: null,
+}
+
+describe('supabase row mapping', () => {
+  it('maps a table row with nested shares and items', () => {
+    const e = toExpense({
+      ...base,
+      expense_shares: [{ member_id: 'a', share_h: 1500 }, { member_id: 'b', share_h: 1500 }],
+      expense_items: [{ name: 'ب', qty: 1, price_h: 100, member_ids: ['b'], sort: 1 }, { name: 'أ', qty: 2, price_h: 50, member_ids: ['a'], sort: 0 }],
+    })
+    expect(e).toMatchObject({ id: 'e1', totalH: 3000, payerId: 'a', splitMethod: 'equal', forApartment: false, shares: { a: 1500, b: 1500 } })
+    expect(e.items.map(i => i.name)).toEqual(['أ', 'ب'])
+    expect(e.items[0]).toEqual({ name: 'أ', qty: 2, priceH: 50, memberIds: ['a'] })
+  })
+
+  it('maps an activity snapshot (expense_snapshot shape) to the same Expense shape', () => {
+    const a = toActivity({
+      id: 'l1', at: '2026-12-03T19:00:00Z', actor_id: 'a', entity: 'expense', entity_id: 'e1', action: 'update',
+      before: { ...base, shares: { a: 3000 }, items: [] }, after: { ...base, total_h: 4000, shares: { a: 4000 }, items: [] },
+    })
+    expect(a).toMatchObject({ actorId: 'a', entityId: 'e1', action: 'update' })
+    expect(a.before).toMatchObject({ totalH: 3000, shares: { a: 3000 } })
+    expect(a.after).toMatchObject({ totalH: 4000 })
+  })
+})

@@ -7,25 +7,40 @@ import BottomTabs from './components/BottomTabs'
 import Fab from './components/Fab'
 import Gate from './features/auth/Gate'
 import Home from './features/home/Home'
+import ExpenseDetail from './features/expenses/ExpenseDetail'
+import { ExpenseFormProvider, useExpenseForm } from './features/expenses/ExpenseFormContext'
+import ExpenseList from './features/expenses/ExpenseList'
+import Trash from './features/expenses/Trash'
+import More from './features/more/More'
+import { ToastProvider } from './components/Toast'
 
 function Placeholder({ title }: { title: string }) {
   return <main className="screen"><h1>{title}</h1></main>
 }
 
+function ShellFab() {
+  const { openExpenseForm } = useExpenseForm()
+  return <Fab onClick={() => openExpenseForm()} />
+}
+
 export function Shell() {
   useRealtime()
   return (
-    <>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/expenses" element={<Placeholder title="المصاريف" />} />
-        <Route path="/stock" element={<Placeholder title="الأغراض" />} />
-        <Route path="/plans" element={<Placeholder title="الطلعات" />} />
-        <Route path="/more" element={<Placeholder title="المزيد" />} />
-      </Routes>
-      <Fab />
-      <BottomTabs />
-    </>
+    <ToastProvider>
+      <ExpenseFormProvider>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/expenses" element={<ExpenseList />} />
+          <Route path="/expenses/:id" element={<ExpenseDetail />} />
+          <Route path="/stock" element={<Placeholder title="الأغراض" />} />
+          <Route path="/plans" element={<Placeholder title="الطلعات" />} />
+          <Route path="/more" element={<More />} />
+          <Route path="/more/trash" element={<Trash />} />
+        </Routes>
+        <ShellFab />
+        <BottomTabs />
+      </ExpenseFormProvider>
+    </ToastProvider>
   )
 }
 

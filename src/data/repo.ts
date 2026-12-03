@@ -1,4 +1,4 @@
-import type { Attendance, AttendanceStatus, ClaimResult, JoinMember, Member, NotifyKind, TableName } from './types'
+import type { ActivityEntry, Attendance, AttendanceStatus, ClaimResult, Expense, ExpenseDraft, JoinMember, Member, NotifyKind, TableName } from './types'
 
 export interface AuthRepo {
   groupStatus(): Promise<'empty' | 'ready'>
@@ -23,9 +23,26 @@ export interface AttendanceRepo {
   setAttendance(day: string, status: AttendanceStatus, eta: string | null): Promise<void>
 }
 
+export interface ExpensesRepo {
+  /** Live expenses, newest first. */
+  expenses(): Promise<Expense[]>
+  /** Deleted in the last 30 days, most recently deleted first. */
+  trash(): Promise<Expense[]>
+  /** Creates (no id) or updates. Throws 'shares_mismatch' | 'not_found'. Returns the id. */
+  saveExpense(d: ExpenseDraft): Promise<string>
+  /** Soft delete. Throws 'not_found' if already gone. */
+  deleteExpense(id: string): Promise<void>
+  /** Throws 'not_found' (not deleted) | 'too_old' (deleted 30+ days ago). */
+  restoreExpense(id: string): Promise<void>
+  /** Every change to one thing, newest first. */
+  history(entityId: string): Promise<ActivityEntry[]>
+  /** Latest changes across the app, newest first. */
+  activity(limit: number): Promise<ActivityEntry[]>
+}
+
 export interface CoreRepo {
   subscribe(onChange: (table: TableName) => void): () => void
   notify(kind: NotifyKind, id: string): Promise<void>
 }
 
-export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, CoreRepo {}
+export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, CoreRepo {}

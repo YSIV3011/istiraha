@@ -1,5 +1,6 @@
 import type { Repo } from './repo'
-import type { Attendance, ClaimResult, Member, NotifyKind, TableName } from './types'
+import { RESTORE_DAYS } from '../lib/rules'
+import type { ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, Member, NotifyKind, TableName } from './types'
 
 /** In-memory Repo: same rules as the database. Used by tests, e2e and demo mode (VITE_DATA=memory). */
 
@@ -20,6 +21,8 @@ export type MemoryState = {
   members: MemberRow[]
   meId: string | null
   attendance: Attendance[]
+  expenses: Expense[]
+  activity: ActivityEntry[]
 }
 
 export type MemoryRepo = Repo & { state: MemoryState; notified: { kind: NotifyKind; id: string }[]; emit(table: TableName): void }
@@ -31,7 +34,7 @@ const normCode = (c: string) => c.trim().toUpperCase()
 export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empty' } = {}): MemoryRepo {
   const now = opts.now ?? (() => new Date())
   const listeners = new Set<(t: TableName) => void>()
-  const state: MemoryState = { setupDone: false, inviteCode: '', members: [], meId: null, attendance: [] }
+  const state: MemoryState = { setupDone: false, inviteCode: '', members: [], meId: null, attendance: [], expenses: [], activity: [] }
   const notified: { kind: NotifyKind; id: string }[] = []
   const emit = (table: TableName) => listeners.forEach(l => l(table))
   const publicMember = ({ pin: _p, fails: _f, lockedUntil: _l, ...m }: MemberRow): Member => m
@@ -51,6 +54,14 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
     if (!state.meId) throw new Error('not_member')
     return state.meId
   }
+
+  const clone = <T,>(x: T): T => structuredClone(x)
+  const log = (entity: string, entityId: string, action: ActivityEntry['action'], before: unknown, after: unknown) => {
+    state.activity.push({ id: newId(), at: now().toISOString(), actorId: state.meId, entity, entityId, action, before, after })
+    emit('activity_log')
+  }
+  const findExpense = (id: string) => state.expenses.find(e => e.id === id)
+  const byNewest = (a: ActivityEntry, b: ActivityEntry) => (a.at < b.at ? 1 : a.at > b.at ? -1 : state.activity.indexOf(b) - state.activity.indexOf(a))
 
   const repo: MemoryRepo = {
     state,
@@ -116,6 +127,70 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
       else state.attendance.push(row)
       emit('attendance')
     },
+
+    async expenses() {
+      return clone(state.expenses.filter(e => !e.deletedAt).sort((a, b) => (a.spentAt < b.spentAt ? 1 : a.spentAt > b.spentAt ? -1 : 0)))
+    },
+
+    async trash() {
+      const cutoff = now().getTime() - RESTORE_DAYS * 86_400_000
+      return clone(state.expenses.filter(e => e.deletedAt && Date.parse(e.deletedAt) > cutoff)
+        .sort((a, b) => (a.deletedAt! < b.deletedAt! ? 1 : -1)))
+    },
+
+    async saveExpense(d) {
+      const me = requireMe()
+      const shares = Object.entries(d.shares ?? {})
+      const sumH = shares.reduce((acc, [, v]) => acc + v, 0)
+      if (!(d.totalH > 0) || sumH !== d.totalH || shares.some(([, v]) => !(v > 0))) throw new Error('shares_mismatch')
+      const title = d.title.trim()
+      if (title.length < 1 || title.length > 80) throw new Error('bad_title')
+      const fields = {
+        title, totalH: d.totalH, category: d.category, payerId: d.payerId, splitMethod: d.splitMethod,
+        forApartment: !!d.forApartment, voteId: d.voteId || null, receiptPath: d.receiptPath || null, note: d.note ?? '',
+        shares: { ...d.shares }, items: clone(d.items ?? []),
+      }
+      const at = now().toISOString()
+      if (d.id) {
+        const e = findExpense(d.id)
+        if (!e || e.deletedAt) throw new Error('not_found')
+        const before = clone(e)
+        Object.assign(e, fields, { spentAt: d.spentAt || e.spentAt, source: d.source || e.source, updatedAt: at })
+        log('expense', e.id, 'update', before, clone(e))
+        emit('expenses')
+        return e.id
+      }
+      const e: Expense = { id: newId(), ...fields, spentAt: d.spentAt || at, source: d.source || 'manual', createdBy: me, updatedAt: at, deletedAt: null }
+      state.expenses.push(e)
+      log('expense', e.id, 'create', null, clone(e))
+      emit('expenses')
+      return e.id
+    },
+
+    async deleteExpense(id) {
+      requireMe()
+      const e = findExpense(id)
+      if (!e || e.deletedAt) throw new Error('not_found')
+      const before = clone(e)
+      e.deletedAt = now().toISOString()
+      log('expense', id, 'delete', before, clone(e))
+      emit('expenses')
+    },
+
+    async restoreExpense(id) {
+      requireMe()
+      const e = findExpense(id)
+      if (!e || !e.deletedAt) throw new Error('not_found')
+      if (Date.parse(e.deletedAt) < now().getTime() - RESTORE_DAYS * 86_400_000) throw new Error('too_old')
+      e.deletedAt = null
+      e.updatedAt = now().toISOString()
+      log('expense', id, 'restore', null, clone(e))
+      emit('expenses')
+    },
+
+    async history(entityId) { return clone(state.activity.filter(a => a.entityId === entityId).sort(byNewest)) },
+
+    async activity(limit) { return clone([...state.activity].sort(byNewest).slice(0, limit)) },
 
     subscribe(onChange) {
       listeners.add(onChange)

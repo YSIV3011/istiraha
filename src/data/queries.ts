@@ -5,10 +5,18 @@ export const qk = {
   me: ['me'] as const,
   members: ['members'] as const,
   attendance: (day: string) => ['attendance', day] as const,
+  expenses: ['expenses', 'live'] as const,
+  trash: ['expenses', 'trash'] as const,
+  history: (id: string) => ['history', id] as const,
+  activity: ['activity'] as const,
 }
 
 /** Which cached queries go stale when a table changes (realtime). Tables not listed invalidate [table]. */
 export const TABLE_KEYS: Record<string, QueryKey[]> = {
   members: [qk.members],
   attendance: [['attendance']],
+  expenses: [['expenses'], ['history'], ['activity']],
+  expense_shares: [['expenses']],
+  expense_items: [['expenses']],
+  activity_log: [['history'], ['activity']],
 }

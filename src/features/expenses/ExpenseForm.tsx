@@ -1,0 +1,211 @@
+import { useState, type FormEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import Money from '../../components/Money'
+import Sheet from '../../components/Sheet'
+import { useToast } from '../../components/Toast'
+import { useMe, useMembers, useRepo } from '../../data/RepoContext'
+import { CATEGORY_EMOJI, CATEGORY_LABELS, type Category, type ExpenseDraft, type Shares } from '../../data/types'
+import { defaultParticipants } from '../../lib/attendance'
+import { parseSAR } from '../../lib/money'
+import { VOTE_THRESHOLD_H } from '../../lib/rules'
+import { computeShares } from '../../lib/split'
+import { useTonight } from '../attendance/useTonight'
+import './expenses.css'
+
+const CATEGORIES = Object.keys(CATEGORY_LABELS) as Category[]
+
+/** 4500 → "45", 4550 → "45.50": what a person would type. */
+export const hToInput = (h: number | undefined) => (!h ? '' : h % 100 === 0 ? String(h / 100) : (h / 100).toFixed(2))
+
+const sameShares = (a: Shares, b: Shares | undefined) =>
+  !!b && Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v)
+
+type Props = { prefill: Partial<ExpenseDraft>; onClose: () => void }
+
+export default function ExpenseForm({ prefill, onClose }: Props) {
+  const repo = useRepo()
+  const qc = useQueryClient()
+  const toast = useToast()
+  const { data: members = [] } = useMembers()
+  const { meId } = useMe()
+  const { attendance } = useTonight()
+  const order = members.map(m => m.id)
+  const editing = !!prefill.id
+
+  const startCustom = !!prefill.shares && prefill.splitMethod !== 'equal'
+  const [amount, setAmount] = useState(hToInput(prefill.totalH))
+  const [title, setTitle] = useState(prefill.title ?? '')
+  const [category, setCategory] = useState<Category>(prefill.category ?? 'food')
+  const [payerId, setPayerId] = useState<string | null>(prefill.payerId ?? null)
+  const [picked, setPicked] = useState<string[] | null>(prefill.shares ? Object.keys(prefill.shares) : null)
+  const [forApartment, setForApartment] = useState(!!prefill.forApartment)
+  const [method, setMethod] = useState<'equal' | 'custom'>(startCustom ? 'custom' : 'equal')
+  const [custom, setCustom] = useState<Record<string, string>>(() =>
+    startCustom ? Object.fromEntries(Object.entries(prefill.shares!).map(([k, v]) => [k, hToInput(v)])) : {})
+  const [note, setNote] = useState(prefill.note ?? '')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const totalH = parseSAR(amount)
+  const amountBad = amount.trim() !== '' && totalH === null
+  const payer = payerId ?? meId ?? order[0]
+  const chosen = picked ?? defaultParticipants(attendance, order)
+  const participants = forApartment ? order : order.filter(id => chosen.includes(id))
+  const customH = (id: string) => (custom[id]?.trim() ? parseSAR(custom[id]) : 0)
+  const customBad = method === 'custom' && participants.some(id => customH(id) === null)
+  const remainingH = (totalH ?? 0) - participants.reduce((s, id) => s + (customH(id) ?? 0), 0)
+  const needsVote = forApartment && totalH !== null && totalH >= VOTE_THRESHOLD_H && !prefill.voteId
+  const canSave = totalH !== null && participants.length > 0 && !busy && (method === 'equal' || (!customBad && remainingH === 0))
+
+  const nameOf = (id: string) => (id === meId ? 'أنت' : members.find(m => m.id === id)?.name ?? '')
+  const toggle = (id: string) => {
+    const next = chosen.includes(id) ? chosen.filter(x => x !== id) : [...chosen, id]
+    setPicked(order.filter(x => next.includes(x)))
+  }
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!canSave || totalH === null) return
+    let shares: Shares
+    try {
+      shares = method === 'equal'
+        ? computeShares({ method: 'equal', totalH, participants, payerId: payer }, order).shares
+        : computeShares({ method: 'custom', totalH, amounts: Object.fromEntries(participants.map(id => [id, customH(id) ?? 0])) }, order).shares
+    } catch {
+      setError('المجموع ما يطابق المبلغ')
+      return
+    }
+    const keepItems = method === 'custom' && prefill.splitMethod === 'items' && sameShares(shares, prefill.shares)
+    const draft: ExpenseDraft = {
+      id: prefill.id,
+      title: title.trim() || CATEGORY_LABELS[category],
+      totalH, category, payerId: payer,
+      spentAt: prefill.spentAt ?? new Date().toISOString(),
+      splitMethod: keepItems ? 'items' : method,
+      forApartment, voteId: prefill.voteId ?? null, receiptPath: prefill.receiptPath ?? null,
+      note: note.trim(), source: prefill.source ?? 'manual', shares, items: prefill.items ?? [],
+    }
+    setBusy(true)
+    setError(null)
+    try {
+      const id = await repo.saveExpense(draft)
+      repo.notify('expense', id).catch(() => {})
+      for (const key of [['expenses'], ['history'], ['activity']]) void qc.invalidateQueries({ queryKey: key })
+      toast(editing ? 'انحفظ التعديل ✓' : 'انحفظ ✓')
+      onClose()
+    } catch (err) {
+      const code = (err as Error).message
+      if (code === 'not_found') toast('أحد حذفها قبلك 🤷', 'err')
+      else if (code === 'shares_mismatch') setError('المجموع ما يطابق المبلغ')
+      else setError('ما انحفظ. تأكد من النت وجرّب مرة ثانية، اللي كتبته باقي.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet open onClose={onClose} title={editing ? 'تعديل المصروف' : 'مصروف جديد'}>
+      <form className="xform" onSubmit={save} noValidate>
+        <div className="amount-field">
+          <label htmlFor="xform-amount" className="field-label">المبلغ</label>
+          <div className={`amount-box${amountBad ? ' bad' : totalH ? ' ok' : ''}`}>
+            <input id="xform-amount" inputMode="decimal" dir="ltr" autoComplete="off" placeholder="0" autoFocus={!editing}
+              value={amount} onChange={e => setAmount(e.target.value)} aria-invalid={amountBad} />
+            <span className="amount-cur" aria-hidden="true">ر.س</span>
+          </div>
+          {amountBad && <p className="field-error" role="alert">الرقم مو مفهوم</p>}
+        </div>
+
+        <label className="field">
+          <span className="field-label">وش اشتريت؟</span>
+          <input maxLength={80} placeholder="شاورما، فحم، ببسي…" value={title} onChange={e => setTitle(e.target.value)} />
+        </label>
+
+        <fieldset className="field">
+          <legend className="field-label">التصنيف</legend>
+          <div className="chips">
+            {CATEGORIES.map(c => (
+              <button key={c} type="button" className="chip" aria-pressed={category === c} onClick={() => setCategory(c)}>
+                <span aria-hidden="true">{CATEGORY_EMOJI[c]}</span> {CATEGORY_LABELS[c]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="field">
+          <legend className="field-label">مين دفع؟</legend>
+          <div className="chips">
+            {members.map(m => (
+              <button key={m.id} type="button" className="chip" aria-pressed={payer === m.id} onClick={() => setPayerId(m.id)}>
+                <span aria-hidden="true">{m.emoji}</span> {nameOf(m.id)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="switch-field">
+          <label className="switch-row">
+            <span>للاستراحة كلها</span>
+            <input type="checkbox" role="switch" className="switch" checked={forApartment} onChange={e => setForApartment(e.target.checked)} />
+          </label>
+          <p className="muted small">أغراض للشقة نفسها. تنقسم على الخمسة كلهم.</p>
+          {needsVote && (
+            <p className="vote-warn" role="note">
+              فوق 500 للاستراحة يبيلها تصويت. بتنحسب الحين، بس بتطلع عليها علامة «بدون تصويت» والكل بيشوفها 👀
+            </p>
+          )}
+        </div>
+
+        <fieldset className="field">
+          <legend className="field-label">مين يتقسم عليهم؟</legend>
+          <span className="field-count muted">{participants.length} من {members.length || 5}</span>
+          <div className="chips">
+            {members.map(m => (
+              <button key={m.id} type="button" className="chip" disabled={forApartment} aria-pressed={participants.includes(m.id)} onClick={() => toggle(m.id)}>
+                <span aria-hidden="true">{m.emoji}</span> {nameOf(m.id)}
+              </button>
+            ))}
+          </div>
+          {participants.length === 0 && <p className="field-error">اختر واحد على الأقل</p>}
+        </fieldset>
+
+        <div className="field">
+          <div className="segmented" role="radiogroup" aria-label="طريقة التقسيم">
+            <label><input type="radio" name="xform-method" checked={method === 'equal'} onChange={() => setMethod('equal')} />بالتساوي</label>
+            <label><input type="radio" name="xform-method" checked={method === 'custom'} onChange={() => setMethod('custom')} />مبالغ مختلفة</label>
+          </div>
+          {method === 'equal' && totalH !== null && participants.length > 0 && (
+            <p className="muted small split-preview">
+              كل واحد {totalH % participants.length === 0 ? '' : 'تقريباً '}<Money h={Math.floor(totalH / participants.length)} />
+            </p>
+          )}
+          {method === 'custom' && (
+            <div className="custom-split">
+              {participants.map(id => (
+                <label key={id} className="custom-row">
+                  <span>{nameOf(id)}</span>
+                  <input inputMode="decimal" dir="ltr" placeholder="0" aria-label={`نصيب ${members.find(m => m.id === id)?.name ?? ''}`}
+                    value={custom[id] ?? ''} onChange={e => setCustom(c => ({ ...c, [id]: e.target.value }))} />
+                </label>
+              ))}
+              <p className={`remaining ${remainingH === 0 ? 'ok' : 'off'}`} aria-live="polite">
+                {remainingH === 0 ? 'مضبوط ✓' : remainingH > 0 ? <>باقي <Money h={remainingH} /></> : <>زايد <Money h={-remainingH} /></>}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <label className="field">
+          <span className="field-label">ملاحظة</span>
+          <textarea rows={2} maxLength={300} value={note} onChange={e => setNote(e.target.value)} />
+        </label>
+
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <div className="form-actions">
+          <button type="submit" className="btn btn-primary" disabled={!canSave}>{busy ? 'لحظة…' : 'احفظ'}</button>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>إلغاء</button>
+        </div>
+      </form>
+    </Sheet>
+  )
+}
