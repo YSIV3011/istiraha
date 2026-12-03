@@ -5,6 +5,7 @@ import { pickRepo } from './data/pickRepo'
 import type { Repo } from './data/repo'
 import BottomTabs from './components/BottomTabs'
 import Fab from './components/Fab'
+import Gate from './features/auth/Gate'
 
 function Placeholder({ title }: { title: string }) {
   return <main className="screen"><h1>{title}</h1></main>
@@ -36,7 +37,9 @@ export default function App({ repo }: { repo?: Repo }) {
   return (
     <RepoProvider repo={r}>
       <HashRouter>
-        <Shell />
+        <Gate>
+          <Shell />
+        </Gate>
       </HashRouter>
     </RepoProvider>
   )

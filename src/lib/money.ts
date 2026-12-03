@@ -6,10 +6,13 @@ for (let i = 0; i < 10; i++) {
   DIGITS[String.fromCharCode(0x06f0 + i)] = String(i) // Extended (Persian) ۰-۹
 }
 
+/** ١٢٣ / ۱۲۳ → 123 */
+export function toWesternDigits(input: string): string {
+  return input.replace(/[٠-٩۰-۹]/g, c => DIGITS[c])
+}
+
 function normalize(input: string): string {
-  return input
-    .trim()
-    .replace(/[٠-٩۰-۹]/g, c => DIGITS[c])
+  return toWesternDigits(input.trim())
     .replace(/٫/g, '.') // Arabic decimal separator ٫
     .replace(/٬/g, ',') // Arabic thousands separator ٬
 }
