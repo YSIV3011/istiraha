@@ -1,0 +1,4 @@
+.push-card { display: grid; gap: 10px; padding: 16px 18px; border-radius: var(--r-card); background: var(--card); border: 1px solid rgba(168, 85, 247, 0.5); }
+.push-card h2 { margin: 0; font-size: var(--fs-m); }
+.push-card p { margin: 0; color: var(--muted); font-size: var(--fs-s); }
+.push-btns { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; }

@@ -30,4 +30,5 @@ export type ActivityEntry = {
 export type JoinMember = { id: string; name: string; emoji: string; hasPin: boolean }
 export type ClaimResult = 'ok' | 'bad_code' | 'bad_pin' | 'locked'
 export type NotifyKind = 'expense' | 'vote' | 'transfer' | 'stock_out' | 'reminder' | 'report'
+export const NOTIFY_KINDS: NotifyKind[] = ['expense', 'vote', 'transfer', 'stock_out', 'reminder', 'report']
 export type TableName = string

@@ -22,10 +22,6 @@
 
 .switch-field { display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px; background: var(--card-2); }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 700; min-height: 44px; }
-.switch { appearance: none; -webkit-appearance: none; width: 52px; height: 32px; border-radius: 16px; background: var(--line); position: relative; margin: 0; flex: none; transition: background 160ms; }
-.switch::after { content: ''; position: absolute; top: 3px; inset-inline-start: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--text); transition: inset-inline-start 160ms; }
-.switch:checked { background: var(--owed); }
-.switch:checked::after { inset-inline-start: 23px; background: #06210F; }
 .switch-field .small { margin: 0; }
 .vote-pick { display: grid; gap: 6px; margin-top: 6px; }
 .vote-pick select { min-height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); padding: 0 12px; }

@@ -31,3 +31,10 @@ a { color: inherit; text-decoration: none; }
 .btn-danger { background: var(--owe); color: #2A0614; }
 .btn-danger-ghost { color: var(--owe); border-color: rgba(255, 61, 129, 0.45); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* On/off switch: <input type="checkbox" role="switch" class="switch"> */
+.switch { appearance: none; -webkit-appearance: none; width: 52px; height: 32px; border-radius: 16px; background: var(--line); position: relative; margin: 0; flex: none; transition: background 160ms; }
+.switch::after { content: ''; position: absolute; top: 3px; inset-inline-start: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--text); transition: inset-inline-start 160ms; }
+.switch:checked { background: var(--owed); }
+.switch:checked::after { inset-inline-start: 23px; background: #06210F; }
+@media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }

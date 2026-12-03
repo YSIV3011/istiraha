@@ -6,6 +6,8 @@ import { clearPersisted } from '../../data/persist'
 import { qk } from '../../data/queries'
 import { useMe, useRepo } from '../../data/RepoContext'
 import { toWesternDigits } from '../../lib/money'
+import { disablePush } from '../../push/subscribe'
+import NotificationPrefs from './NotificationPrefs'
 import './settings.css'
 
 const EMOJIS = ['😎', '🧔', '🤓', '😴', '🤠', '👑', '🐐', '🦁', '🐻', '🦅', '🩺', '🛠️', '🍳', '🧑‍⚖️', '🎮', '⚽', '🏎️', '☕', '🔥', '👻']
@@ -54,6 +56,7 @@ export default function Settings() {
       toast('ما قدرنا نطلعك، تأكد من النت', 'err')
       return
     }
+    void disablePush()
     clearPersisted()
     nav('/')
     await qc.resetQueries()
@@ -84,6 +87,8 @@ export default function Settings() {
         {phoneError && <p className="field-error" role="alert">{phoneError}</p>}
         <button type="button" className="btn btn-primary" onClick={savePhone}>احفظ الرقم</button>
       </section>
+
+      <NotificationPrefs />
 
       <section className="set-card" aria-labelledby="out-h">
         <h2 id="out-h">الحساب</h2>

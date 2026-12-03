@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Repo } from './repo'
 import { RESTORE_DAYS } from '../lib/rules'
-import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, JoinMember, Member, StockItem, StockLevel, Transfer, Vote } from './types'
+import { NOTIFY_KINDS } from './types'
+import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, JoinMember, Member, NotifyKind, StockItem, StockLevel, Transfer, Vote } from './types'
 
 /** Supabase-backed Repo. Every write is an RPC; reads go through row-level security. */
 
@@ -236,8 +237,34 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
       return () => { void sb.removeChannel(ch) }
     },
 
-    async notify() {
-      // Wired to the send-push Edge Function in Task 15.
+    async notify(kind, id) {
+      try {
+        await ensureSession()
+        const { error } = await sb.functions.invoke('send-push', { body: { kind, id } })
+        if (error) console.warn('push not sent:', error.message)
+      } catch (e) {
+        console.warn('push not sent:', e)
+      }
     },
+
+    async pushPublicKey() {
+      const { data, error } = await sb.functions.invoke<{ publicKey: string | null }>('push-config', { method: 'GET' })
+      if (error) throw rpcError(error)
+      return data?.publicKey ?? null
+    },
+
+    async savePushSubscription(s) {
+      await rpc('save_push_subscription', { p_endpoint: s.endpoint, p_p256dh: s.keys?.p256dh, p_auth: s.keys?.auth })
+    },
+
+    async prefs() {
+      await ensureSession()
+      const { data, error } = await sb.from('notification_prefs').select('kind, enabled')
+      if (error) throw rpcError(error)
+      const off = new Set((data as { kind: NotifyKind; enabled: boolean }[]).filter(r => !r.enabled).map(r => r.kind))
+      return Object.fromEntries(NOTIFY_KINDS.map(k => [k, !off.has(k)])) as Record<NotifyKind, boolean>
+    },
+
+    setPref: async (k, on) => { await rpc('set_notification_pref', { p_kind: k, p_enabled: on }) },
   }
 }

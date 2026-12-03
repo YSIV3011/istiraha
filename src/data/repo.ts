@@ -70,9 +70,19 @@ export interface VotesRepo {
   castBallot(voteId: string, choice: boolean): Promise<void>
 }
 
+export interface PushRepo {
+  /** The VAPID public key to subscribe with; null until push is set up on the server. */
+  pushPublicKey(): Promise<string | null>
+  savePushSubscription(s: PushSubscriptionJSON): Promise<void>
+  /** My settings per kind; every kind defaults to on. */
+  prefs(): Promise<Record<NotifyKind, boolean>>
+  setPref(k: NotifyKind, on: boolean): Promise<void>
+}
+
 export interface CoreRepo {
   subscribe(onChange: (table: TableName) => void): () => void
+  /** Asks the server to push this event to whoever should get it. Never throws: a failed push must not block the user. */
   notify(kind: NotifyKind, id: string): Promise<void>
 }
 
-export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, TransfersRepo, StockRepo, VotesRepo, CoreRepo {}
+export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, TransfersRepo, StockRepo, VotesRepo, PushRepo, CoreRepo {}

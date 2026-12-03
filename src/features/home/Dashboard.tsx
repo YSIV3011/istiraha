@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import Money from '../../components/Money'
 import { useMe, useMembers } from '../../data/RepoContext'
+import PushCard from '../../push/PushCard'
 import TonightStrip from '../attendance/TonightStrip'
 import { useBalances } from '../balances/useBalances'
 import { DashboardSlot, SLOT_ORDER } from './slots'
@@ -44,6 +45,7 @@ export default function Dashboard() {
       </header>
       <BalanceCard />
       <TonightStrip />
+      <PushCard />
       {SLOT_ORDER.map(name => <DashboardSlot key={name} name={name} />)}
       <p className="dash-line">النكت توصل قريب. لا تستعجل، نحن نجهّز لك الإهانات بعناية 😴</p>
     </main>

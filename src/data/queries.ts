@@ -12,6 +12,7 @@ export const qk = {
   transfers: ['transfers'] as const,
   stock: ['stock'] as const,
   votes: ['votes'] as const,
+  prefs: ['prefs'] as const,
 }
 
 /** Which cached queries go stale when a table changes (realtime). Tables not listed invalidate [table]. */
@@ -26,4 +27,5 @@ export const TABLE_KEYS: Record<string, QueryKey[]> = {
   stock_items: [qk.stock],
   votes: [qk.votes],
   vote_ballots: [qk.votes],
+  notification_prefs: [qk.prefs],
 }

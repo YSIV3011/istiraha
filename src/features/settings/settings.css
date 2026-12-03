@@ -17,3 +17,11 @@
 .set-input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.22); }
 .confirm-out { display: grid; gap: 10px; }
 .two-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.push-on { margin: 0; color: var(--owed); font-weight: 600; }
+.pref-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.pref-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 0; border-top: 1px solid var(--line); }
+.pref-row:first-child { border-top: 0; }
+.pref-text { display: grid; min-width: 0; }
+.pref-text label { font-weight: 600; }
+.pref-hint { color: var(--muted); font-size: var(--fs-xs); }

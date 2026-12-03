@@ -3,6 +3,7 @@ import { RESTORE_DAYS } from '../lib/rules'
 import { SEED_STOCK } from '../lib/stock'
 import { statusOf, VOTE_DAYS } from '../lib/votes'
 import type { ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, Member, NotifyKind, StockItem, TableName, Transfer, Vote } from './types'
+import { NOTIFY_KINDS } from './types'
 
 /** In-memory Repo: same rules as the database. Used by tests, e2e and demo mode (VITE_DATA=memory). */
 
@@ -28,6 +29,9 @@ export type MemoryState = {
   transfers: Transfer[]
   stock: (StockItem & { deletedAt: string | null })[]
   votes: Vote[]
+  pushPublicKey: string | null
+  pushSubscriptions: { memberId: string; sub: PushSubscriptionJSON }[]
+  prefs: Record<string, Partial<Record<NotifyKind, boolean>>>
 }
 
 export type MemoryRepo = Repo & { state: MemoryState; notified: { kind: NotifyKind; id: string }[]; emit(table: TableName): void }
@@ -40,7 +44,7 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
   const now = opts.now ?? (() => new Date())
   const listeners = new Set<(t: TableName) => void>()
   const state: MemoryState = { setupDone: false, inviteCode: '', members: [], meId: null, attendance: [], expenses: [], activity: [], transfers: [],
-    votes: [],
+    votes: [], pushPublicKey: null, pushSubscriptions: [], prefs: {},
     stock: SEED_STOCK.map((s, i) => ({ id: newId(), ...s, level: 'ok' as const, sort: i, updatedBy: null, updatedAt: now().toISOString(), deletedAt: null })) }
   const notified: { kind: NotifyKind; id: string }[] = []
   const emit = (table: TableName) => listeners.forEach(l => l(table))
@@ -118,7 +122,10 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
     },
 
     async currentMemberId() { return state.meId },
-    async signOut() { state.meId = null },
+    async signOut() {
+      state.pushSubscriptions = state.pushSubscriptions.filter(s => s.memberId !== state.meId)
+      state.meId = null
+    },
 
     async members() { return [...state.members].sort((a, b) => a.sort - b.sort).map(publicMember) },
 
@@ -322,6 +329,25 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
     },
 
     async notify(kind, id) { notified.push({ kind, id }) },
+
+    async pushPublicKey() { return state.pushPublicKey },
+
+    async savePushSubscription(sub) {
+      const memberId = requireMe()
+      state.pushSubscriptions = state.pushSubscriptions.filter(s => s.sub.endpoint !== sub.endpoint)
+      state.pushSubscriptions.push({ memberId, sub: clone(sub) })
+    },
+
+    async prefs() {
+      const mine = state.prefs[requireMe()] ?? {}
+      return Object.fromEntries(NOTIFY_KINDS.map(k => [k, mine[k] ?? true])) as Record<NotifyKind, boolean>
+    },
+
+    async setPref(k, on) {
+      const me = requireMe()
+      state.prefs[me] = { ...state.prefs[me], [k]: on }
+      emit('notification_prefs')
+    },
   }
   return repo
 }
