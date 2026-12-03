@@ -1,0 +1,47 @@
+// @vitest-environment node
+import { PGlite } from '@electric-sql/pglite'
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+/** Stand-ins for what Supabase provides: auth schema + uid(), API roles, realtime publication, default grants. */
+const STUB = `
+create schema auth;
+create table auth.users (id uuid primary key);
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create role anon nologin;
+create role authenticated nologin;
+create role service_role nologin bypassrls;
+create publication supabase_realtime;
+`
+const GRANTS = `
+grant usage on schema public to anon, authenticated;
+grant all on all tables in schema public to anon, authenticated;
+grant execute on all functions in schema public to anon, authenticated;
+grant usage on schema auth to anon, authenticated;
+`
+
+export type TestDb = Awaited<ReturnType<typeof makeDb>>
+
+export async function makeDb() {
+  const db = new PGlite({ extensions: { pgcrypto } })
+  await db.exec(STUB)
+  const dir = join(process.cwd(), 'supabase', 'migrations')
+  for (const f of readdirSync(dir).filter(f => f.endsWith('.sql')).sort()) await db.exec(readFileSync(join(dir, f), 'utf8'))
+  await db.exec(GRANTS)
+
+  /** Run the next statements as a signed-in API user (uid), or as superuser when uid is null. */
+  const as = async (uid: string | null) => {
+    await db.exec('reset role')
+    if (uid === null) return
+    await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [uid])
+    await db.exec('set role authenticated')
+  }
+  const rpc = async <T = unknown>(fn: string, args: unknown[] = []) => {
+    const params = args.map((_, i) => `$${i + 1}`).join(', ')
+    const res = await db.query<{ r: T }>(`select public.${fn}(${params}) as r`, args)
+    return res.rows[0]?.r as T
+  }
+  const newUid = () => crypto.randomUUID()
+  return { db, as, rpc, newUid }
+}

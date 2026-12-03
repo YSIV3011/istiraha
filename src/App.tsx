@@ -1,5 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { HashRouter, Route, Routes } from 'react-router-dom'
+import { RepoProvider, useRealtime } from './data/RepoContext'
+import { pickRepo } from './data/pickRepo'
+import type { Repo } from './data/repo'
 import BottomTabs from './components/BottomTabs'
 import Fab from './components/Fab'
 
@@ -8,6 +11,7 @@ function Placeholder({ title }: { title: string }) {
 }
 
 export function Shell() {
+  useRealtime()
   return (
     <>
       <Routes>
@@ -23,14 +27,17 @@ export function Shell() {
   )
 }
 
-export default function App() {
+export default function App({ repo }: { repo?: Repo }) {
+  const [r] = useState(() => repo ?? pickRepo(import.meta.env))
   useEffect(() => {
     document.documentElement.dir = 'rtl'
     document.documentElement.lang = 'ar'
   }, [])
   return (
-    <HashRouter>
-      <Shell />
-    </HashRouter>
+    <RepoProvider repo={r}>
+      <HashRouter>
+        <Shell />
+      </HashRouter>
+    </RepoProvider>
   )
 }
