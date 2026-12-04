@@ -3,7 +3,7 @@ import type { Repo } from './repo'
 import { RESTORE_DAYS } from '../lib/rules'
 import { NOTIFY_KINDS } from './types'
 import { normalizeAiReceipt } from '../../supabase/functions/_shared/receiptSchema'
-import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, GroupOrder, Idea, JoinMember, Night, Outing, Place, PlaceKind, Rsvp, RsvpAnswer, Member, NotifyKind, StockItem, StockLevel, Transfer, Vote } from './types'
+import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, GroupOrder, Idea, JoinMember, Night, Outing, Place, PlaceKind, Rsvp, RsvpAnswer, WatchItem, WatchKind, Member, NotifyKind, StockItem, StockLevel, Transfer, Vote } from './types'
 
 /** Supabase-backed Repo. Every write is an RPC; reads go through row-level security. */
 
@@ -119,6 +119,15 @@ export const toPlace = (r: PlaceRow): Place => ({
   ratings: (r.place_ratings ?? []).map(x => ({ memberId: x.member_id, stars: x.stars, review: x.review ?? '' })),
 })
 
+type WatchRow = {
+  id: string; title: string; kind: WatchKind; url: string | null; created_by: string; created_at: string; watched_at: string | null
+  watch_votes?: { member_id: string }[]; watch_ratings?: { member_id: string; stars: number }[]
+}
+export const toWatch = (r: WatchRow): WatchItem => ({
+  id: r.id, title: r.title, kind: r.kind, url: r.url, createdBy: r.created_by, createdAt: r.created_at, watchedAt: r.watched_at,
+  votes: (r.watch_votes ?? []).map(v => v.member_id), ratings: (r.watch_ratings ?? []).map(x => ({ memberId: x.member_id, stars: x.stars })),
+})
+
 type ActivityRow = { id: string; at: string; actor_id: string | null; entity: string; entity_id: string; action: ActivityEntry['action']; before: unknown; after: unknown }
 const snapshot = (entity: string, x: unknown) => {
   if (!x) return null
@@ -131,6 +140,7 @@ const snapshot = (entity: string, x: unknown) => {
   if (entity === 'outing') return toOuting(x as OutingRow)
   if (entity === 'idea') return toIdea(x as IdeaRow)
   if (entity === 'place') return toPlace(x as PlaceRow)
+  if (entity === 'watch') return toWatch(x as WatchRow)
   return x
 }
 export function toActivity(r: ActivityRow): ActivityEntry {
@@ -350,6 +360,17 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
     savePlace: d => rpc<string>('save_place', { p: { ...d, id: d.id ?? '' } }),
     markVisited: async id => { await rpc('mark_visited', { p_place: id }) },
     ratePlace: async (id, stars, review) => { await rpc('rate_place', { p_place: id, p_stars: stars, p_review: review }) },
+
+    async watchItems() {
+      await ensureSession()
+      const { data, error } = await sb.from('watch_items').select('*, watch_votes(member_id), watch_ratings(member_id, stars)').order('created_at')
+      if (error) throw rpcError(error)
+      return (data as WatchRow[]).map(toWatch)
+    },
+    addWatchItem: d => rpc<string>('add_watch_item', { p: d }),
+    toggleWatchVote: async id => { await rpc('toggle_watch_vote', { p_item: id }) },
+    markWatched: async id => { await rpc('mark_watched', { p_item: id }) },
+    rateWatch: async (id, stars) => { await rpc('rate_watch', { p_item: id, p_stars: stars }) },
 
     castBallot: async (voteId, choice) => { await rpc('cast_ballot', { p_vote: voteId, p_choice: choice }) },
 

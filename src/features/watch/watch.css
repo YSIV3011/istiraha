@@ -1,0 +1,17 @@
+.watch { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+.watch h1 { margin: 0; }
+.watch-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.watch-item { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px; border-radius: var(--r-card); background: var(--card); border: 1px solid var(--line); }
+.watch-item:first-child { border-color: rgba(168, 85, 247, 0.45); }
+.watch-thumb { width: 88px; aspect-ratio: 16 / 9; border-radius: 10px; object-fit: cover; background: var(--card-2); }
+.watch-thumb.none { display: grid; place-items: center; font-size: 26px; }
+.watch-body { min-width: 0; }
+.watch-title { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.watch-meta { margin: 2px 0 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.watch-actions { display: grid; gap: 6px; justify-items: center; }
+.stars.big { justify-content: center; }
+.stars.big .star { width: 52px; height: 52px; font-size: 36px; }
+@media (max-width: 360px) {
+  .watch-item { grid-template-columns: 64px minmax(0, 1fr) auto; }
+  .watch-thumb { width: 64px; }
+}

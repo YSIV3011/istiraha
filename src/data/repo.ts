@@ -1,3 +1,4 @@
+import type { WatchDraft, WatchItem } from './types'
 import type { ActivityEntry, AiReceipt, Idea, IdeaDraft, Night, NightDraft, Outing, OutingDraft, Place, PlaceDraft, RsvpAnswer, RsvpKind, Attendance, AttendanceStatus, ClaimResult, Expense, ExpenseDraft, GroupOrder, JoinMember, Member, NewOrderItem, NotifyKind, StockItem, StockLevel, TableName, Transfer, Vote } from './types'
 
 export interface AuthRepo {
@@ -117,6 +118,19 @@ export interface PlansRepo {
   ratePlace(id: string, stars: number, review: string): Promise<void>
 }
 
+export interface WatchRepo {
+  /** Everything on the list, oldest first, with votes and ratings. */
+  watchItems(): Promise<WatchItem[]>
+  /** Throws 'bad_title' | 'bad_kind'. Returns the id. */
+  addWatchItem(d: WatchDraft): Promise<string>
+  /** Adds my vote, or takes it back. Throws 'watched' once it was watched. */
+  toggleWatchVote(id: string): Promise<void>
+  /** Moves it to the watched list; calling it again changes nothing. */
+  markWatched(id: string): Promise<void>
+  /** My 1–5 stars; again replaces it. Throws 'not_watched' | 'bad_stars'. */
+  rateWatch(id: string, stars: number): Promise<void>
+}
+
 export interface PushRepo {
   /** The VAPID public key to subscribe with; null until push is set up on the server. */
   pushPublicKey(): Promise<string | null>
@@ -132,4 +146,4 @@ export interface CoreRepo {
   notify(kind: NotifyKind, id: string): Promise<void>
 }
 
-export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, TransfersRepo, StockRepo, VotesRepo, OrdersRepo, PlansRepo, PushRepo, CoreRepo {}
+export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, TransfersRepo, StockRepo, VotesRepo, OrdersRepo, PlansRepo, WatchRepo, PushRepo, CoreRepo {}

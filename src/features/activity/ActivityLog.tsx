@@ -57,6 +57,12 @@ export default function ActivityLog() {
       const did = en.entity === 'place' && en.action === 'update' && p.visitedAt ? (mine ? 'سجّلت' : 'سجّل') : verb
       return { text: `${name(en.actorId)} ${did} ${what}`, amountH: null, to: '/plans' }
     }
+    if (en.entity === 'watch' && snap) {
+      const w = snap as unknown as { title: string; watchedAt: string | null }
+      const mine = en.actorId === meId
+      const text = en.action === 'update' && w.watchedAt ? `${name(en.actorId)} ${mine ? 'قلت' : 'قال'} إنكم شفتوا «${w.title}»` : `${name(en.actorId)} ${verb} «${w.title}» في وش نشوف`
+      return { text, amountH: null, to: '/more/watch' }
+    }
     if (en.entity === 'stock' && snap) {
       const s = snap as StockItem
       const level = en.action === 'update' ? `: ${LEVEL_LABEL[s.level]}` : ''

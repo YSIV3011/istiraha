@@ -3,8 +3,9 @@ import { RESTORE_DAYS } from '../lib/rules'
 import { SEED_STOCK } from '../lib/stock'
 import { statusOf, VOTE_DAYS } from '../lib/votes'
 import { expenseItems, itemsKey, orderTitle, PLACE_MAX, validItem } from '../lib/orders'
+import { WATCH_KINDS, WATCH_TITLE_MAX } from '../lib/watch'
 import { cleanUrl, FOOD_MAX, NOTES_MAX, PLACE_KINDS, PLACE_NAME_MAX, REVIEW_MAX, TITLE_MAX } from '../lib/plans'
-import type { AiReceipt, ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, GroupOrder, Idea, Member, Night, NotifyKind, Outing, Place, StockItem, TableName, Transfer, Vote } from './types'
+import type { AiReceipt, ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, GroupOrder, Idea, Member, Night, NotifyKind, Outing, Place, WatchItem, StockItem, TableName, Transfer, Vote } from './types'
 import { NOTIFY_KINDS } from './types'
 
 /** In-memory Repo: same rules as the database. Used by tests, e2e and demo mode (VITE_DATA=memory). */
@@ -36,6 +37,7 @@ export type MemoryState = {
   outings: (Outing & { remindedEve: boolean; reminded2h: boolean })[]
   ideas: Idea[]
   places: Place[]
+  watch: WatchItem[]
   receipts: Record<string, Blob>
   /** What the fake AI answers (tests set it). */
   aiResult: AiReceipt | 'quota' | 'failed'
@@ -54,7 +56,7 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
   const now = opts.now ?? (() => new Date())
   const listeners = new Set<(t: TableName) => void>()
   const state: MemoryState = { setupDone: false, inviteCode: '', members: [], meId: null, attendance: [], expenses: [], activity: [], transfers: [],
-    votes: [], orders: [], nights: [], outings: [], ideas: [], places: [], receipts: {}, aiResult: 'failed', pushPublicKey: null, pushSubscriptions: [], prefs: {},
+    votes: [], orders: [], nights: [], outings: [], ideas: [], places: [], watch: [], receipts: {}, aiResult: 'failed', pushPublicKey: null, pushSubscriptions: [], prefs: {},
     stock: SEED_STOCK.map((s, i) => ({ id: newId(), ...s, level: 'ok' as const, sort: i, updatedBy: null, updatedAt: now().toISOString(), deletedAt: null })) }
   const notified: { kind: NotifyKind; id: string }[] = []
   const emit = (table: TableName) => listeners.forEach(l => l(table))
@@ -535,6 +537,52 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
       const line = checkText(review, REVIEW_MAX)
       p.ratings = [...p.ratings.filter(r => r.memberId !== me), { memberId: me, stars, review: line }]
       emit('place_ratings')
+    },
+
+    async watchItems() {
+      return clone(state.watch)
+    },
+
+    async addWatchItem(d) {
+      const me = requireMe()
+      const title = d.title.trim()
+      if (title.length < 1 || title.length > WATCH_TITLE_MAX) throw new Error('bad_title')
+      if (!WATCH_KINDS.includes(d.kind)) throw new Error('bad_kind')
+      const w: WatchItem = { id: newId(), title, kind: d.kind, url: cleanUrl(d.url), createdBy: me, createdAt: now().toISOString(), watchedAt: null, votes: [], ratings: [] }
+      state.watch.push(w)
+      log('watch', w.id, 'create', null, clone(w))
+      emit('watch_items')
+      return w.id
+    },
+
+    async toggleWatchVote(id) {
+      const me = requireMe()
+      const w = state.watch.find(x => x.id === id)
+      if (!w) throw new Error('not_found')
+      if (w.watchedAt) throw new Error('watched')
+      w.votes = w.votes.includes(me) ? w.votes.filter(m => m !== me) : [...w.votes, me]
+      emit('watch_votes')
+    },
+
+    async markWatched(id) {
+      requireMe()
+      const w = state.watch.find(x => x.id === id)
+      if (!w) throw new Error('not_found')
+      if (!w.watchedAt) {
+        w.watchedAt = now().toISOString()
+        log('watch', w.id, 'update', null, clone(w))
+        emit('watch_items')
+      }
+    },
+
+    async rateWatch(id, stars) {
+      const me = requireMe()
+      const w = state.watch.find(x => x.id === id)
+      if (!w) throw new Error('not_found')
+      if (!w.watchedAt) throw new Error('not_watched')
+      if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw new Error('bad_stars')
+      w.ratings = [...w.ratings.filter(r => r.memberId !== me), { memberId: me, stars }]
+      emit('watch_ratings')
     },
 
     async createVote(d) {

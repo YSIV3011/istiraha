@@ -25,6 +25,7 @@ import OrderScreen from './features/orders/OrderScreen'
 import './features/orders/OrdersSlot'
 import { ToastProvider } from './components/Toast'
 import PlansScreen from './features/plans/PlansScreen'
+import WatchList from './features/watch/WatchList'
 import './features/plans/PlanSlot'
 
 function ShellFab() {
@@ -52,6 +53,7 @@ export function Shell() {
           <Route path="/more/settings" element={<Settings />} />
           <Route path="/more/activity" element={<ActivityLog />} />
           <Route path="/more/trash" element={<Trash />} />
+          <Route path="/more/watch" element={<WatchList />} />
         </Routes>
         <ShellFab />
         <BottomTabs />

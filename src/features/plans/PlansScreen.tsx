@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useOrders } from '../orders/useOrders'
+import { useWatch } from '../watch/useWatch'
 import { nextOf, type Night, type Outing } from '../../lib/plans'
 import { formatRiyadh } from '../../lib/time'
 import Ideas from './Ideas'
@@ -17,6 +18,8 @@ const TABS: [Tab, string][] = [['next', 'الجاي'], ['ideas', 'أفكار'], 
 function NightCard({ night, onNew, onEdit }: { night: Night | null; onNew: () => void; onEdit: (n: Night) => void }) {
   const { data: orders = [] } = useOrders()
   const order = night?.orderId ? orders.find(o => o.id === night.orderId) : undefined
+  const { data: watchItems = [] } = useWatch()
+  const watch = night?.watchItemId ? watchItems.find(w => w.id === night.watchItemId) : undefined
   return (
     <section className="plan-card night" aria-labelledby="plan-night-h">
       <div className="plan-card-top">
@@ -36,6 +39,7 @@ function NightCard({ night, onNew, onEdit }: { night: Night | null; onNew: () =>
               <dt>الأكل</dt>
               <dd>{order ? <Link to={`/orders/${order.id}`}>{night.food || order.place}</Link> : night.food || <span className="muted">ما تقرر</span>}</dd>
             </div>
+            {watch && <div><dt>نشوف</dt><dd><Link to="/more/watch">{watch.title}</Link></dd></div>}
             {night.notes && <div><dt>ملاحظات</dt><dd>{night.notes}</dd></div>}
           </dl>
           <RsvpButtons kind="night" refId={night.id} rsvps={night.rsvps} />

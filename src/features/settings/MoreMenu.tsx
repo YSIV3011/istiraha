@@ -3,6 +3,7 @@ import './settings.css'
 
 const ITEMS = [
   { to: '/orders', icon: '🍔', title: 'طلب أكل جماعي', sub: 'كل واحد يضيف طلبه، والفاتورة تنقسم صنف صنف' },
+  { to: '/more/watch', icon: '📺', title: 'وش نشوف', sub: 'أفلام ومسلسلات ويوتيوب للجلسة، صوّت وقيّم' },
   { to: '/votes', icon: '🗳️', title: 'التصويت', sub: 'أي شي للاستراحة بـ500 أو أكثر يبيله 3 من 5' },
   { to: '/more/settings', icon: '⚙️', title: 'الإعدادات', sub: 'إيموجيك، رقم STC Bank، وتطلع من الحساب' },
   { to: '/more/activity', icon: '📜', title: 'سجل النشاط', sub: 'مين سوّى وش. محد يقدر ينكر' },

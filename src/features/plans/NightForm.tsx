@@ -6,6 +6,8 @@ import { qk } from '../../data/queries'
 import { useRepo } from '../../data/RepoContext'
 import { FOOD_MAX, fromLocalInput, NOTES_MAX, toLocalInput, type Night } from '../../lib/plans'
 import { useOrders } from '../orders/useOrders'
+import { rankWatch } from '../../lib/watch'
+import { useWatch } from '../watch/useWatch'
 import '../expenses/expenses.css'
 
 /** Tonight at 9 in Riyadh, or tomorrow at 9 when that has passed. */
@@ -25,6 +27,9 @@ export default function NightForm({ night, onClose }: { night?: Night; onClose: 
   const [food, setFood] = useState(night?.food ?? '')
   const [orderId, setOrderId] = useState<string | null>(night?.orderId ?? null)
   const [notes, setNotes] = useState(night?.notes ?? '')
+  const [watchId, setWatchId] = useState<string | null>(night?.watchItemId ?? null)
+  const { data: watchItems = [] } = useWatch()
+  const picks = [...rankWatch(watchItems).slice(0, 6), ...watchItems.filter(w => w.id === watchId && w.watchedAt)]
   const [busy, setBusy] = useState(false)
   const startsAt = fromLocalInput(when)
   const ok = !!startsAt && !busy
@@ -40,7 +45,7 @@ export default function NightForm({ night, onClose }: { night?: Night; onClose: 
     if (!ok || !startsAt) return
     setBusy(true)
     try {
-      await repo.saveNight({ id: night?.id, startsAt, food, orderId, watchItemId: night?.watchItemId ?? null, notes })
+      await repo.saveNight({ id: night?.id, startsAt, food, orderId, watchItemId: watchId, notes })
       await qc.invalidateQueries({ queryKey: qk.nights })
       toast(night ? 'انعدلت الجلسة ✓' : 'انحطت الجلسة ✓ الحين الكل يرد')
       onClose()
@@ -67,6 +72,16 @@ export default function NightForm({ night, onClose }: { night?: Night; onClose: 
             <div className="chips" role="group" aria-labelledby="night-order">
               {open.map(o => (
                 <button key={o.id} type="button" className="chip" aria-pressed={orderId === o.id} onClick={() => pickOrder(o.id, o.place)}>{o.place}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        {picks.length > 0 && (
+          <div className="field">
+            <span className="field-label" id="night-watch">وش نشوف؟</span>
+            <div className="chips" role="group" aria-labelledby="night-watch">
+              {picks.map(w => (
+                <button key={w.id} type="button" className="chip" aria-pressed={watchId === w.id} onClick={() => setWatchId(watchId === w.id ? null : w.id)}>{w.title}</button>
               ))}
             </div>
           </div>

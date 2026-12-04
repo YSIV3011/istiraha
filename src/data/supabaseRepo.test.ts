@@ -1,4 +1,4 @@
-import { toActivity, toExpense, toIdea, toNight, toOrder, toPlace, toVote, type ExpenseRow } from './supabaseRepo'
+import { toActivity, toExpense, toIdea, toNight, toOrder, toPlace, toVote, toWatch, type ExpenseRow } from './supabaseRepo'
 
 const base: ExpenseRow = {
   id: 'e1', title: 'فحم', total_h: 3000, category: 'supplies', payer_id: 'a', spent_at: '2026-12-03T19:00:00Z', split_method: 'equal',
@@ -74,4 +74,9 @@ it('plan rows map to the app shapes: RSVPs by kind, vote lists, ratings and nume
     .toMatchObject({ roughCostH: 6000, votes: ['b'] })
   expect(toPlace({ id: 'p', name: 'كافيه', kind: 'cafe', maps_url: null, note: '', visited_at: null, created_by: 'a', created_at: 'x', place_ratings: [{ member_id: 'a', stars: 4, review: 'حلو' }] }).ratings)
     .toEqual([{ memberId: 'a', stars: 4, review: 'حلو' }])
+})
+
+it('toWatch collects votes and ratings', () => {
+  expect(toWatch({ id: 'w', title: 'الدحيح', kind: 'show', url: null, created_by: 'a', created_at: 'x', watched_at: null, watch_votes: [{ member_id: 'b' }], watch_ratings: [{ member_id: 'c', stars: 4 }] }))
+    .toMatchObject({ votes: ['b'], ratings: [{ memberId: 'c', stars: 4 }], watchedAt: null })
 })
