@@ -30,3 +30,11 @@ it('locked tables refuse members outright', async () => {
     await expect(t.db.query(`select * from public.${table}`), table).rejects.toThrow(/permission denied/)
   }
 }, 60_000)
+
+it('the server role (tick, send-push) can read members and work out a vote status', async () => {
+  const t = await makeDb()
+  await t.db.exec('set role service_role')
+  await expect(t.db.query(`select id from public.members`)).resolves.toBeTruthy()
+  await expect(t.db.query(`select month from public.report_pushes`)).resolves.toBeTruthy()
+  await expect(t.db.query(`select public.vote_status(gen_random_uuid())`)).resolves.toBeTruthy()
+}, 60_000)

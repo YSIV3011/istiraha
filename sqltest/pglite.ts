@@ -18,11 +18,11 @@ create table storage.buckets (id text primary key, name text not null, public bo
 create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text, owner uuid, created_at timestamptz default now());
 alter table storage.objects enable row level security;
 `
-// Like Supabase: default privileges are in place BEFORE the migrations run, so a migration's own revoke sticks.
+// Like a new Supabase project: NO default table or function grants to the API roles, and functions are not
+// executable by PUBLIC either. Every grant the app needs must come from the migrations themselves.
 const DEFAULTS = `
-grant usage on schema public to anon, authenticated;
-alter default privileges in schema public grant all on tables to anon, authenticated;
-alter default privileges in schema public grant execute on functions to anon, authenticated;
+grant usage on schema public to anon, authenticated, service_role;
+alter default privileges in schema public revoke execute on functions from public;
 `
 const GRANTS = `
 grant usage on schema auth to anon, authenticated;

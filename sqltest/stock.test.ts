@@ -52,7 +52,7 @@ it('outsiders cannot change levels, and members cannot write the table directly'
   await t.as(t.newUid())
   await expect(t.rpc('set_stock_level', [ice, 'out'])).rejects.toThrow('not_member')
   await t.as(me)
-  await t.db.query(`update public.stock_items set level = 'out' where id = $1`, [ice])
+  await expect(t.db.query(`update public.stock_items set level = 'out' where id = $1`, [ice])).rejects.toThrow(/permission denied/)
   expect(await levelOf('ثلج')).toBe('ok')
 })
 
