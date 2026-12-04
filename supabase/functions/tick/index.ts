@@ -15,7 +15,7 @@ Deno.serve(async req => {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
   const now = new Date()
   const { data: members, error } = await db.from('members').select('id')
-  if (error) return json({ error: 'db' }, 500)
+  if (error) return json({ error: 'db', code: error.code ?? null, detail: error.message?.slice(0, 200) ?? null, hint: (error as { hint?: string }).hint ?? null }, 500)
   const allMemberIds = (members ?? []).map(m => m.id as string)
 
   const { data: prefs } = await db.from('notification_prefs').select('member_id, kind').eq('enabled', false)
