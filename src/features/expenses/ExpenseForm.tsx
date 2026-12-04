@@ -18,7 +18,7 @@ import { useOutings } from '../plans/usePlans'
 import { outingParticipants } from '../../lib/plans'
 import ReceiptButton, { type ReceiptScan } from '../receipt/ReceiptButton'
 import AiItemsEditor from '../receipt/AiItemsEditor'
-import { zatcaDate } from '../../lib/zatca'
+import { zatcaDate, type ZatcaInvoice } from '../../lib/zatca'
 import './expenses.css'
 
 const CATEGORIES = Object.keys(CATEGORY_LABELS) as Category[]
@@ -30,6 +30,8 @@ const sameShares = (a: Shares, b: Shares | undefined) =>
   !!b && Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v)
 
 type Props = { prefill: Partial<ExpenseDraft>; onClose: () => void }
+
+const QR_OK = 'قريت الفاتورة من الباركود ✅'
 
 export default function ExpenseForm({ prefill, onClose }: Props) {
   const repo = useRepo()
@@ -81,27 +83,35 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
     if (v && !amount.trim()) setAmount(hToInput(v.estH))
     if (v && !title.trim()) setTitle(v.title)
   }
-  const onScan = ({ photo, invoice, qrText }: ReceiptScan) => {
+  const onScan = ({ photo, invoice }: ReceiptScan) => {
     setReceipt(photo)
+    latestPhoto.current = photo
     if (invoice) {
       setAmount(hToInput(invoice.totalH))
       setTitle(invoice.seller.slice(0, 80))
       setScanned({ spentAt: zatcaDate(invoice.timestamp) })
-      toast('قريت الفاتورة من الباركود ✅')
-    } else if (qrText) toast('هذا باركود بس مو فاتورة ضريبية 🤨 الصورة انحفظت، كمّل يدوي')
-    else toast('ما لقيت باركود — جرّب الذكاء الاصطناعي')
+      if (editing) toast(QR_OK)
+    }
+    // A new expense gets its items read straight away; the tax barcode (if any) supplies the exact total.
+    if (!editing) void readWithAi(photo, invoice)
   }
-  const readWithAi = async () => {
-    if (!receipt || aiBusy) return
+  const latestPhoto = useRef<Blob | null>(null)
+  const readWithAi = async (photo: Blob | null = receipt, invoice: ZatcaInvoice | null = null) => {
+    if (!photo || aiBusy) return
     setAiBusy(true)
     try {
-      const r = await repo.scanReceiptAI(receipt)
-      if (r === 'quota') toast('الذكاء الاصطناعي تعب اليوم 😴 دخّلها يدوي', 'err')
-      else if (r === 'failed') toast('ما قدر يقرأها 🤷 دخّلها يدوي', 'err')
+      const r = await repo.scanReceiptAI(photo)
+      if (latestPhoto.current !== photo) return // the photo was removed or replaced meanwhile
+      // The barcode already filled the amount: if the items can't be read, that's still a success.
+      if (invoice && (typeof r === 'string' || r.items.length === 0)) toast(QR_OK)
+      else if (r === 'quota') toast('الذكاء الاصطناعي تعب اليوم 😴 دخّلها يدوي', 'err')
+      else if (r === 'failed') toast('ما قدر يقرأ الأصناف 🤷 دخّلها يدوي', 'err')
       else if (r.items.length === 0) toast('ما لقى أصناف في الصورة 🤷 دخّلها يدوي', 'err')
-      else setAi(r)
+      else setAi(invoice
+        ? { ...r, store: r.store ?? invoice.seller.slice(0, 80), totalH: invoice.totalH, date: r.date ?? invoice.timestamp, mismatch: false }
+        : r)
     } catch {
-      toast('ما قدر يقرأها 🤷 دخّلها يدوي', 'err')
+      toast(invoice ? QR_OK : 'ما قدر يقرأ الأصناف 🤷 دخّلها يدوي', invoice ? undefined : 'err')
     } finally {
       setAiBusy(false)
     }
@@ -201,12 +211,12 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
           {receipt && (
             <p className="receipt-attached">
               <span><span aria-hidden="true">📎 </span>الفاتورة مرفقة</span>
-              <button type="button" onClick={() => { setReceipt(null); setScanned(null) }}>شيلها</button>
+              <button type="button" onClick={() => { setReceipt(null); setScanned(null); latestPhoto.current = null }}>شيلها</button>
             </p>
           )}
-          {receipt && !scanned && !editing && (
+          {receipt && !editing && (
             <button type="button" className="btn btn-ghost btn-small ai-btn" disabled={aiBusy} onClick={() => void readWithAi()}>
-              {aiBusy ? 'يقرأ الفاتورة…' : <>خلّ الذكاء الاصطناعي يقرأها <span aria-hidden="true">🤖</span></>}
+              {aiBusy ? 'يقرأ الأصناف… 🤖' : <>اقرأ الأصناف بالذكاء الاصطناعي <span aria-hidden="true">🤖</span></>}
             </button>
           )}
         </div>

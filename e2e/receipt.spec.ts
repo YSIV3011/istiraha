@@ -25,9 +25,9 @@ test('a ZATCA receipt photo fills the amount, the shop and the date, and the pho
   await expect(page.getByText(/3 ديسمبر/).first()).toBeVisible()
 })
 
-test('a QR that is not a tax invoice says so and leaves the amount alone', async ({ page }) => {
+test('a QR that is not a tax invoice leaves the amount alone', async ({ page }) => {
   const sheet = await openNewExpense(page)
   await sheet.locator('input[type=file]').setInputFiles({ name: 'menu.png', mimeType: 'image/png', buffer: await receiptPng('https://menu.example.com') })
-  await expect(page.getByText(/مو فاتورة ضريبية/)).toBeVisible()
+  await expect(sheet.getByText('الفاتورة مرفقة')).toBeVisible()
   await expect(sheet.getByLabel('المبلغ')).toHaveValue('')
 })

@@ -26,7 +26,7 @@ export default function AiItemsEditor({ receipt, photo, participants, category, 
   const order = members.map(m => m.id)
   const [title, setTitle] = useState(receipt.store ?? '')
   const [rows, setRows] = useState<Row[]>(() => receipt.items.map(i => ({
-    key: nextKey++, name: i.name, qty: String(i.qty), price: hToInput(i.priceH), memberIds: [...participants],
+    key: nextKey++, name: i.name, qty: String(i.qty), price: hToInput(i.priceH), memberIds: [],
   })))
   const [fees, setFees] = useState('')
   const [discount, setDiscount] = useState('')
@@ -39,6 +39,10 @@ export default function AiItemsEditor({ receipt, photo, participants, category, 
   const toggle = (key: number, id: string) => setRows(rs => rs.map(r => r.key !== key ? r
     : { ...r, memberIds: r.memberIds.includes(id) ? r.memberIds.filter(x => x !== id) : order.filter(x => x === id || r.memberIds.includes(x)) }))
 
+  // «الكل» = everyone here today. Tapping it again clears the item.
+  const isAll = (r: Row) => r.memberIds.length === participants.length && participants.every(id => r.memberIds.includes(id))
+  const toggleAll = (key: number) => setRows(rs => rs.map(r => r.key !== key ? r : { ...r, memberIds: isAll(r) ? [] : order.filter(id => participants.includes(id)) }))
+
   const items: (ExpenseItem | null)[] = rows.map(r => {
     const priceH = parseSAR(r.price)
     const qty = Number(r.qty)
@@ -50,6 +54,7 @@ export default function AiItemsEditor({ receipt, photo, participants, category, 
   let split: { totalH: number; shares: Record<string, number> } | null = null
   let problem: string | null = null
   if (rows.length === 0) problem = 'ما فيه أصناف. أضف واحد على الأقل'
+  else if (rows.some(r => r.memberIds.length === 0)) problem = 'باقي أصناف ما اخترت لمين: اضغط الاسم، أو «الكل» إذا بينكم'
   else if (items.some(i => !i)) problem = 'فيه صنف ناقص: اسم، سعر، كمية، أو أحد يشترك فيه'
   else if (feesH === null || discountH === null) problem = 'التوصيل أو الخصم مو مفهوم'
   else {
@@ -100,7 +105,7 @@ export default function AiItemsEditor({ receipt, photo, participants, category, 
 
   return (
     <section className="xform ai-editor" aria-label="راجع الأصناف">
-      <p className="ai-intro">قريت الفاتورة 🤖 شيّك على الأسعار، واختر مين يشترك في كل صنف.</p>
+      <p className="ai-intro">قريت الفاتورة 🤖 شيّك على الأسعار، وكل صنف اضغط صاحبه — أو «الكل» إذا بينكم.</p>
       <label className="field">
         <span className="field-label">وش اشتريت؟</span>
         <input maxLength={80} value={title} placeholder="اسم المحل" onChange={e => setTitle(e.target.value)} />
@@ -133,6 +138,7 @@ export default function AiItemsEditor({ receipt, photo, participants, category, 
                 </label>
               </div>
               <div className="chips ai-who" role="group" aria-label={`مين يشترك في ${label}`}>
+                <button type="button" className="chip chip-all" aria-pressed={isAll(r)} onClick={() => toggleAll(r.key)}>الكل</button>
                 {members.map(m => (
                   <button key={m.id} type="button" className="chip" aria-pressed={r.memberIds.includes(m.id)} onClick={() => toggle(r.key, m.id)}>
                     {m.name}
@@ -143,7 +149,7 @@ export default function AiItemsEditor({ receipt, photo, participants, category, 
           )
         })}
       </ol>
-      <button type="button" className="btn btn-ghost btn-small" onClick={() => setRows(rs => [...rs, { key: nextKey++, name: '', qty: '1', price: '', memberIds: [...participants] }])}>
+      <button type="button" className="btn btn-ghost btn-small" onClick={() => setRows(rs => [...rs, { key: nextKey++, name: '', qty: '1', price: '', memberIds: [] }])}>
         أضف صنف
       </button>
 
