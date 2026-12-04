@@ -25,7 +25,13 @@ beforeEach(async () => {
 const vote = (extra: Record<string, unknown> = {}) => JSON.stringify({ title: 'مكيف', estH: 120000, reason: 'الحر', link: null, ...extra })
 const ballots = async (id: string) =>
   (await t.db.query<{ member_id: string; choice: boolean }>(`select member_id, choice from public.vote_ballots where vote_id = $1 order by at`, [id])).rows
-const status = (id: string) => t.rpc<string>('vote_status', [id])
+/** vote_status is internal (no API access): read it as the server would, then go back to the same signed-in member. */
+const status = async (id: string) => {
+  await t.db.exec('reset role')
+  const r = await t.rpc<string>('vote_status', [id])
+  await t.db.exec('set role authenticated')
+  return r
+}
 const castAs = async (i: number, id: string, choice: boolean) => {
   await t.as(uids[i])
   try { await t.rpc('cast_ballot', [id, choice]) } finally { await t.as(uids[0]) }

@@ -18,10 +18,13 @@ create table storage.buckets (id text primary key, name text not null, public bo
 create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text, owner uuid, created_at timestamptz default now());
 alter table storage.objects enable row level security;
 `
-const GRANTS = `
+// Like Supabase: default privileges are in place BEFORE the migrations run, so a migration's own revoke sticks.
+const DEFAULTS = `
 grant usage on schema public to anon, authenticated;
-grant all on all tables in schema public to anon, authenticated;
-grant execute on all functions in schema public to anon, authenticated;
+alter default privileges in schema public grant all on tables to anon, authenticated;
+alter default privileges in schema public grant execute on functions to anon, authenticated;
+`
+const GRANTS = `
 grant usage on schema auth to anon, authenticated;
 grant usage on schema storage to anon, authenticated;
 grant all on all tables in schema storage to anon, authenticated;
@@ -32,6 +35,7 @@ export type TestDb = Awaited<ReturnType<typeof makeDb>>
 export async function makeDb() {
   const db = new PGlite({ extensions: { pgcrypto } })
   await db.exec(STUB)
+  await db.exec(DEFAULTS)
   const dir = join(process.cwd(), 'supabase', 'migrations')
   for (const f of readdirSync(dir).filter(f => f.endsWith('.sql')).sort()) await db.exec(readFileSync(join(dir, f), 'utf8'))
   await db.exec(GRANTS)

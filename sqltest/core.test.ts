@@ -60,7 +60,7 @@ it('members can never read PIN hashes or lock state', async () => {
   const row = (await t.db.query<Record<string, unknown>>(`select * from public.members limit 1`)).rows[0]
   expect(Object.keys(row)).not.toContain('pin_hash')
   expect(Object.keys(row)).not.toContain('failed_pins')
-  await expect(t.db.query(`select * from public.member_secrets`)).resolves.toMatchObject({ rows: [] })
+  await expect(t.db.query(`select * from public.member_secrets`)).rejects.toThrow(/permission denied/)
 })
 
 it('a new PIN must be 4 digits', async () => {

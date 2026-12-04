@@ -28,7 +28,7 @@ const subs = async () => {
 it('saves a subscription for the current member; members cannot read subscriptions', async () => {
   await t.rpc('save_push_subscription', ['https://push.example/abc', 'p256', 'auth'])
   expect(await subs()).toEqual([{ endpoint: 'https://push.example/abc', member_id: memberIds[0] }])
-  expect((await t.db.query(`select * from public.push_subscriptions`)).rows).toHaveLength(0)
+  await expect(t.db.query(`select * from public.push_subscriptions`)).rejects.toThrow(/permission denied/)
   await expect(t.rpc('save_push_subscription', ['http://insecure', 'p', 'a'])).rejects.toThrow()
 })
 
