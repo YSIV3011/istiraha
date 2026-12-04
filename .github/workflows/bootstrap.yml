@@ -23,7 +23,7 @@ jobs:
           fi
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
       - uses: actions/setup-node@v4
         with:
           node-version: 22

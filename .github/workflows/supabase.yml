@@ -34,9 +34,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
       - run: supabase link --project-ref "$REF" -p "$SUPABASE_DB_PASSWORD"
-      - run: supabase db push --yes -p "$SUPABASE_DB_PASSWORD"
+      # CLI v3: database commands default to the local stack; --remote targets the linked project.
+      - run: supabase db push --remote --yes -p "$SUPABASE_DB_PASSWORD"
       - run: supabase config push --project-ref "$REF" --yes
       - name: Function secrets
         if: env.GEMINI_API_KEY != ''
