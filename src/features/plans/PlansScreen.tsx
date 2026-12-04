@@ -10,6 +10,7 @@ import OutingForm from './OutingForm'
 import Places from './Places'
 import RsvpButtons from './RsvpButtons'
 import { useNights, useOutings } from './usePlans'
+import { useJokeLine } from '../jokes/useJokes'
 import './plans.css'
 
 type Tab = 'next' | 'ideas' | 'places'
@@ -17,6 +18,7 @@ const TABS: [Tab, string][] = [['next', 'الجاي'], ['ideas', 'أفكار'], 
 
 function NightCard({ night, onNew, onEdit }: { night: Night | null; onNew: () => void; onEdit: (n: Night) => void }) {
   const { data: orders = [] } = useOrders()
+  const emptyLine = useJokeLine('empty_plans')
   const order = night?.orderId ? orders.find(o => o.id === night.orderId) : undefined
   const { data: watchItems = [] } = useWatch()
   const watch = night?.watchItemId ? watchItems.find(w => w.id === night.watchItemId) : undefined
@@ -28,7 +30,7 @@ function NightCard({ night, onNew, onEdit }: { night: Night | null; onNew: () =>
       </div>
       {!night ? (
         <div className="plan-empty">
-          <p className="muted">ما فيه جلسة محددة. كالعادة كل واحد ينتظر الثاني يقترح 🫠</p>
+          <p className="muted">ما فيه جلسة محددة. {emptyLine}</p>
           <button type="button" className="btn btn-primary btn-small" onClick={onNew}>حدد جلسة</button>
         </div>
       ) : (
@@ -50,6 +52,7 @@ function NightCard({ night, onNew, onEdit }: { night: Night | null; onNew: () =>
 }
 
 function OutingCard({ outing, onNew, onEdit }: { outing: Outing | null; onNew: () => void; onEdit: (o: Outing) => void }) {
+  const emptyLine = useJokeLine('empty_plans')
   return (
     <section className="plan-card outing" aria-labelledby="plan-outing-h">
       <div className="plan-card-top">
@@ -58,7 +61,7 @@ function OutingCard({ outing, onNew, onEdit }: { outing: Outing | null; onNew: (
       </div>
       {!outing ? (
         <div className="plan-empty">
-          <p className="muted">ولا طلعة على الجدول. الاستراحة حلوة بس مو لهالدرجة.</p>
+          <p className="muted">ولا طلعة على الجدول. {emptyLine}</p>
           <button type="button" className="btn btn-primary btn-small" onClick={onNew}>حدد طلعة</button>
         </div>
       ) : (

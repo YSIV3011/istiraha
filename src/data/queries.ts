@@ -19,6 +19,7 @@ export const qk = {
   ideas: ['plans', 'ideas'] as const,
   places: ['plans', 'places'] as const,
   watch: ['watch'] as const,
+  insideJokes: ['insideJokes'] as const,
 }
 
 /** Which cached queries go stale when a table changes (realtime). Tables not listed invalidate [table]. */
@@ -46,4 +47,5 @@ export const TABLE_KEYS: Record<string, QueryKey[]> = {
   watch_items: [qk.watch],
   watch_votes: [qk.watch],
   watch_ratings: [qk.watch],
+  inside_jokes: [qk.insideJokes],
 }

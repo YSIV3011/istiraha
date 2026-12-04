@@ -4,6 +4,7 @@ import { SEED_STOCK } from '../lib/stock'
 import { statusOf, VOTE_DAYS } from '../lib/votes'
 import { expenseItems, itemsKey, orderTitle, PLACE_MAX, validItem } from '../lib/orders'
 import { WATCH_KINDS, WATCH_TITLE_MAX } from '../lib/watch'
+import { INSIDE_JOKE_MAX, SITUATIONS, type InsideJoke } from '../lib/jokes'
 import { cleanUrl, FOOD_MAX, NOTES_MAX, PLACE_KINDS, PLACE_NAME_MAX, REVIEW_MAX, TITLE_MAX } from '../lib/plans'
 import type { AiReceipt, ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, GroupOrder, Idea, Member, Night, NotifyKind, Outing, Place, WatchItem, StockItem, TableName, Transfer, Vote } from './types'
 import { NOTIFY_KINDS } from './types'
@@ -38,6 +39,7 @@ export type MemoryState = {
   ideas: Idea[]
   places: Place[]
   watch: WatchItem[]
+  insideJokes: InsideJoke[]
   receipts: Record<string, Blob>
   /** What the fake AI answers (tests set it). */
   aiResult: AiReceipt | 'quota' | 'failed'
@@ -56,7 +58,7 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
   const now = opts.now ?? (() => new Date())
   const listeners = new Set<(t: TableName) => void>()
   const state: MemoryState = { setupDone: false, inviteCode: '', members: [], meId: null, attendance: [], expenses: [], activity: [], transfers: [],
-    votes: [], orders: [], nights: [], outings: [], ideas: [], places: [], watch: [], receipts: {}, aiResult: 'failed', pushPublicKey: null, pushSubscriptions: [], prefs: {},
+    votes: [], orders: [], nights: [], outings: [], ideas: [], places: [], watch: [], insideJokes: [], receipts: {}, aiResult: 'failed', pushPublicKey: null, pushSubscriptions: [], prefs: {},
     stock: SEED_STOCK.map((s, i) => ({ id: newId(), ...s, level: 'ok' as const, sort: i, updatedBy: null, updatedAt: now().toISOString(), deletedAt: null })) }
   const notified: { kind: NotifyKind; id: string }[] = []
   const emit = (table: TableName) => listeners.forEach(l => l(table))
@@ -583,6 +585,27 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
       if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw new Error('bad_stars')
       w.ratings = [...w.ratings.filter(r => r.memberId !== me), { memberId: me, stars }]
       emit('watch_ratings')
+    },
+
+    async insideJokes() {
+      return clone(state.insideJokes)
+    },
+
+    async addInsideJoke(situation, text) {
+      const me = requireMe()
+      const t = text.trim()
+      if (t.length < 1 || t.length > INSIDE_JOKE_MAX) throw new Error('bad_text')
+      if (!SITUATIONS.includes(situation)) throw new Error('bad_situation')
+      const j: InsideJoke = { id: newId(), situation, text: t, addedBy: me, createdAt: now().toISOString() }
+      state.insideJokes.push(j)
+      emit('inside_jokes')
+      return j.id
+    },
+
+    async removeInsideJoke(id) {
+      requireMe()
+      state.insideJokes = state.insideJokes.filter(j => j.id !== id)
+      emit('inside_jokes')
     },
 
     async createVote(d) {

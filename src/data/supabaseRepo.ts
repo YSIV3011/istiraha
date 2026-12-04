@@ -3,7 +3,7 @@ import type { Repo } from './repo'
 import { RESTORE_DAYS } from '../lib/rules'
 import { NOTIFY_KINDS } from './types'
 import { normalizeAiReceipt } from '../../supabase/functions/_shared/receiptSchema'
-import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, GroupOrder, Idea, JoinMember, Night, Outing, Place, PlaceKind, Rsvp, RsvpAnswer, WatchItem, WatchKind, Member, NotifyKind, StockItem, StockLevel, Transfer, Vote } from './types'
+import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, GroupOrder, Idea, JoinMember, Night, Outing, Place, PlaceKind, Rsvp, RsvpAnswer, WatchItem, WatchKind, InsideJoke, Situation, Member, NotifyKind, StockItem, StockLevel, Transfer, Vote } from './types'
 
 /** Supabase-backed Repo. Every write is an RPC; reads go through row-level security. */
 
@@ -371,6 +371,16 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
     toggleWatchVote: async id => { await rpc('toggle_watch_vote', { p_item: id }) },
     markWatched: async id => { await rpc('mark_watched', { p_item: id }) },
     rateWatch: async (id, stars) => { await rpc('rate_watch', { p_item: id, p_stars: stars }) },
+
+    async insideJokes() {
+      await ensureSession()
+      const { data, error } = await sb.from('inside_jokes').select('id, situation, text, added_by, created_at').order('created_at')
+      if (error) throw rpcError(error)
+      return (data as { id: string; situation: Situation; text: string; added_by: string; created_at: string }[])
+        .map((r): InsideJoke => ({ id: r.id, situation: r.situation, text: r.text, addedBy: r.added_by, createdAt: r.created_at }))
+    },
+    addInsideJoke: (situation, text) => rpc<string>('add_inside_joke', { p_situation: situation, p_text: text }),
+    removeInsideJoke: async id => { await rpc('remove_inside_joke', { p_id: id }) },
 
     castBallot: async (voteId, choice) => { await rpc('cast_ballot', { p_vote: voteId, p_choice: choice }) },
 

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useJokeLine } from '../jokes/useJokes'
 import { Link } from 'react-router-dom'
 import Money from '../../components/Money'
 import { useMe, useMembers, useRepo } from '../../data/RepoContext'
@@ -51,6 +52,8 @@ export function ExpenseRow({ e, meId, byId }: { e: Expense; meId: string | null;
 export default function ExpenseList() {
   const repo = useRepo()
   const { data: expenses, isLoading, isError, refetch } = useQuery({ queryKey: qk.expenses, queryFn: () => repo.expenses() })
+  const emptyLine = useJokeLine('empty_expenses')
+  const errorLine = useJokeLine('error')
   const { data: members = [] } = useMembers()
   const { meId } = useMe()
   const { openExpenseForm } = useExpenseForm()
@@ -70,14 +73,14 @@ export default function ExpenseList() {
       {isLoading && <p className="muted">لحظة…</p>}
       {isError && (
         <div className="empty">
-          <p>ما قدرنا نجيب المصاريف.</p>
+          <p>ما قدرنا نجيب المصاريف. {errorLine}</p>
           <button type="button" className="btn btn-ghost" onClick={() => refetch()}>جرّب مرة ثانية</button>
         </div>
       )}
       {expenses?.length === 0 && (
         <div className="empty">
           <p className="empty-title">ما فيه مصاريف للحين</p>
-          <p className="muted">أول واحد يدفع يسجّلها هنا، عشان محد يقول «أنا دفعت» بعدين وما عنده دليل 😏</p>
+          <p className="muted">{emptyLine}</p>
           <button type="button" className="btn btn-primary" onClick={() => openExpenseForm()}>سجّل أول مصروف</button>
         </div>
       )}

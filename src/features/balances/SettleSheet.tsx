@@ -4,7 +4,8 @@ import Sheet from '../../components/Sheet'
 import { useToast } from '../../components/Toast'
 import { useRepo } from '../../data/RepoContext'
 import type { Member } from '../../data/types'
-import { parseSAR } from '../../lib/money'
+import { formatSAR, parseSAR } from '../../lib/money'
+import { useJokes } from '../jokes/useJokes'
 import { hToInput } from '../expenses/ExpenseForm'
 
 type Props = { fromId: string; to: Member; suggestedH: number; onClose: () => void }
@@ -23,6 +24,7 @@ export default function SettleSheet({ fromId, to, suggestedH, onClose }: Props) 
   const repo = useRepo()
   const qc = useQueryClient()
   const toast = useToast()
+  const { joke } = useJokes()
   const [amount, setAmount] = useState(hToInput(suggestedH))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -37,7 +39,7 @@ export default function SettleSheet({ fromId, to, suggestedH, onClose }: Props) 
       const id = await repo.addTransfer(fromId, to.id, amountH)
       repo.notify('transfer', id).catch(() => {})
       for (const key of [['transfers'], ['activity']]) void qc.invalidateQueries({ queryKey: key })
-      toast('تمام، انسجل التحويل ✓')
+      toast(joke('settled', { name: to.name, amount: formatSAR(amountH) }))
       onClose()
     } catch {
       setError('ما انسجل. تأكد من النت وجرّب مرة ثانية.')

@@ -8,7 +8,8 @@ import { useMe, useMembers, useRepo } from '../../data/RepoContext'
 import { CATEGORY_EMOJI, CATEGORY_LABELS, type AiReceipt, type Category, type ExpenseDraft, type Shares } from '../../data/types'
 import { defaultParticipants } from '../../lib/attendance'
 import { formatSAR, parseSAR } from '../../lib/money'
-import { VOTE_THRESHOLD_H } from '../../lib/rules'
+import { needsVoteBadge, VOTE_THRESHOLD_H } from '../../lib/rules'
+import { useJokes } from '../jokes/useJokes'
 import { computeShares } from '../../lib/split'
 import { statusOf } from '../../lib/votes'
 import { useVotes } from '../votes/useVotes'
@@ -34,6 +35,7 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
   const repo = useRepo()
   const qc = useQueryClient()
   const toast = useToast()
+  const { joke } = useJokes()
   const { data: members = [] } = useMembers()
   const { meId } = useMe()
   const { attendance } = useTonight()
@@ -149,7 +151,12 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
       const id = await repo.saveExpense(draft)
       repo.notify('expense', id).catch(() => {})
       for (const key of [['expenses'], ['history'], ['activity']]) void qc.invalidateQueries({ queryKey: key })
-      toast(editing ? 'انحفظ التعديل ✓' : 'انحفظ ✓')
+      const payerName = members.find(m => m.id === draft.payerId)?.name
+      const vars = { name: payerName, amount: formatSAR(draft.totalH) }
+      toast(editing ? 'انحفظ التعديل ✓'
+        : needsVoteBadge(draft) ? joke('no_vote_buy', vars)
+        : draft.totalH >= VOTE_THRESHOLD_H ? joke('big_expense', vars)
+        : joke('expense_added', vars))
       onClose()
     } catch (err) {
       const code = (err as Error).message

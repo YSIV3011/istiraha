@@ -1,4 +1,4 @@
-import type { WatchDraft, WatchItem } from './types'
+import type { InsideJoke, Situation, WatchDraft, WatchItem } from './types'
 import type { ActivityEntry, AiReceipt, Idea, IdeaDraft, Night, NightDraft, Outing, OutingDraft, Place, PlaceDraft, RsvpAnswer, RsvpKind, Attendance, AttendanceStatus, ClaimResult, Expense, ExpenseDraft, GroupOrder, JoinMember, Member, NewOrderItem, NotifyKind, StockItem, StockLevel, TableName, Transfer, Vote } from './types'
 
 export interface AuthRepo {
@@ -131,6 +131,15 @@ export interface WatchRepo {
   rateWatch(id: string, stars: number): Promise<void>
 }
 
+export interface InsideJokesRepo {
+  /** The group's own lines, oldest first. */
+  insideJokes(): Promise<InsideJoke[]>
+  /** Throws 'bad_text' (1–200 characters) | 'bad_situation'. Returns the id. */
+  addInsideJoke(situation: Situation, text: string): Promise<string>
+  /** Any member can remove any of them. */
+  removeInsideJoke(id: string): Promise<void>
+}
+
 export interface PushRepo {
   /** The VAPID public key to subscribe with; null until push is set up on the server. */
   pushPublicKey(): Promise<string | null>
@@ -146,4 +155,4 @@ export interface CoreRepo {
   notify(kind: NotifyKind, id: string): Promise<void>
 }
 
-export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, TransfersRepo, StockRepo, VotesRepo, OrdersRepo, PlansRepo, WatchRepo, PushRepo, CoreRepo {}
+export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, TransfersRepo, StockRepo, VotesRepo, OrdersRepo, PlansRepo, WatchRepo, InsideJokesRepo, PushRepo, CoreRepo {}

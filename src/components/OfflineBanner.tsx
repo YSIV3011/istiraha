@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useJokeLine } from '../features/jokes/useJokes'
 import './OfflineBanner.css'
 
 /** Offline = the phone says so, or the latest fetch of something failed (backend asleep, bad signal). */
@@ -25,6 +26,11 @@ export function useOffline(): boolean {
 }
 
 export default function OfflineBanner() {
+  const line = useJokeLine('offline')
   if (!useOffline()) return null
-  return <div className="offline-banner" role="alert">مافي نت — هذي آخر بيانات</div>
+  return (
+    <div className="offline-banner" role="alert">
+      <b>مافي نت — هذي آخر بيانات</b> <span className="offline-joke">{line}</span>
+    </div>
+  )
 }

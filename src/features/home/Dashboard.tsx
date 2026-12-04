@@ -5,6 +5,8 @@ import PushCard from '../../push/PushCard'
 import TonightStrip from '../attendance/TonightStrip'
 import { useBalances } from '../balances/useBalances'
 import { DashboardSlot, SLOT_ORDER } from './slots'
+import { formatSAR } from '../../lib/money'
+import { useJokeLine } from '../jokes/useJokes'
 import './home.css'
 
 function BalanceCard() {
@@ -35,6 +37,16 @@ function BalanceCard() {
   )
 }
 
+/** The rotating line: a roast with my name when I owe the most, otherwise a random dashboard line. */
+function DashLine() {
+  const { me } = useMe()
+  const { net } = useBalances()
+  const worst = Object.entries(net).reduce<[string, number] | null>((w, [id, v]) => (v < 0 && (!w || v < w[1]) ? [id, v] : w), null)
+  const mine = !!me && worst?.[0] === me.id
+  const line = useJokeLine(mine ? 'big_debt' : 'dashboard', mine ? { name: me!.name, amount: formatSAR(-worst![1]) } : {})
+  return <p className="dash-line">{line}</p>
+}
+
 export default function Dashboard() {
   const { me } = useMe()
   return (
@@ -47,7 +59,7 @@ export default function Dashboard() {
       <TonightStrip />
       <PushCard />
       {SLOT_ORDER.map(name => <DashboardSlot key={name} name={name} />)}
-      <p className="dash-line">النكت توصل قريب. لا تستعجل، نحن نجهّز لك الإهانات بعناية 😴</p>
+      <DashLine />
     </main>
   )
 }

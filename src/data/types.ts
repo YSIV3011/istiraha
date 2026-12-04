@@ -4,6 +4,8 @@ import type { StockItem, StockLevel } from '../lib/stock'
 import type { Ballot, Vote } from '../lib/votes'
 import type { GroupOrder, NewOrderItem, OrderItem } from '../lib/orders'
 import type { AiReceipt } from '../../supabase/functions/_shared/receiptSchema'
+import type { InsideJoke, Situation } from '../lib/jokes'
+export type { InsideJoke, Situation }
 import type { WatchDraft, WatchItem, WatchKind, WatchRating } from '../lib/watch'
 export type { WatchDraft, WatchItem, WatchKind, WatchRating }
 import type { Idea, IdeaDraft, Night, NightDraft, Outing, OutingDraft, Place, PlaceDraft, PlaceKind, PlaceRating, Rsvp, RsvpAnswer, RsvpKind } from '../lib/plans'

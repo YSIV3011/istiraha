@@ -6,6 +6,7 @@ import { useMe, useMembers, useRepo } from '../../data/RepoContext'
 import { LEVEL_LABEL, shoppingList, type StockItem } from '../../lib/stock'
 import { formatRiyadh, riyadhDate } from '../../lib/time'
 import BuyFlow from './BuyFlow'
+import { useJokeLine } from '../jokes/useJokes'
 import { useCycleLevel, useStock } from './useStock'
 import './stock.css'
 
@@ -38,6 +39,7 @@ export default function StockScreen() {
   const [editing, setEditing] = useState(false)
   const [newName, setNewName] = useState('')
   const short = shoppingList(items)
+  const emptyLine = useJokeLine('empty_stock')
   const today = riyadhDate(new Date())
 
   const who = (i: StockItem) => {
@@ -97,7 +99,7 @@ export default function StockScreen() {
             ))}
           </ul>
         ) : (
-          !isLoading && <p className="muted short-empty">كل شي متوفر. صوّروا الشاشة، هاللحظة ما تتكرر 📸</p>
+          !isLoading && <p className="muted short-empty">{items.length === 0 ? emptyLine : 'كل شي متوفر. صوّروا الشاشة، هاللحظة ما تتكرر 📸'}</p>
         )}
         <button type="button" className={`btn ${short.length ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setBuying(true)}>
           اشتريتها <span aria-hidden="true">🛒</span>

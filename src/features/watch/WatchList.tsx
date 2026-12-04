@@ -8,6 +8,7 @@ import { useMe, useRepo } from '../../data/RepoContext'
 import { cleanUrl, URL_MAX } from '../../lib/plans'
 import { rankWatch, WATCH_KIND_LABEL, WATCH_KINDS, WATCH_TITLE_MAX, watchAvg, youtubeThumb, type WatchItem, type WatchKind } from '../../lib/watch'
 import { useWatch } from './useWatch'
+import { useJokeLine } from '../jokes/useJokes'
 import '../expenses/expenses.css'
 import '../plans/plans.css'
 import './watch.css'
@@ -108,6 +109,7 @@ export default function WatchList() {
   const { meId } = useMe()
   const { data: items = [], isLoading } = useWatch()
   const [rating, setRating] = useState<string | null>(null)
+  const emptyLine = useJokeLine('empty_watch')
   const toWatch = rankWatch(items)
   const watched = items.filter(i => i.watchedAt).sort((a, b) => Date.parse(b.watchedAt!) - Date.parse(a.watchedAt!))
   const rateItem = items.find(i => i.id === rating)
@@ -140,7 +142,7 @@ export default function WatchList() {
       {!isLoading && toWatch.length === 0 && (
         <div className="empty">
           <p className="empty-title">القائمة فاضية 📺</p>
-          <p className="muted">وكل جلسة نضيع نص ساعة نختار. ضيف شي.</p>
+          <p className="muted">{emptyLine}</p>
         </div>
       )}
       {toWatch.length > 0 && (

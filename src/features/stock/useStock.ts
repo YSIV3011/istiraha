@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useToast } from '../../components/Toast'
 import { qk } from '../../data/queries'
 import { useMe, useRepo } from '../../data/RepoContext'
-import { LEVEL_LABEL, nextLevel, type StockItem } from '../../lib/stock'
+import { nextLevel, type StockItem } from '../../lib/stock'
+import { useJokes } from '../jokes/useJokes'
 
 export function useStock() {
   const repo = useRepo()
@@ -15,7 +16,8 @@ export function useCycleLevel() {
   const repo = useRepo()
   const qc = useQueryClient()
   const toast = useToast()
-  const { meId } = useMe()
+  const { meId, me } = useMe()
+  const { joke } = useJokes()
   const pending = useRef(0)
 
   return async (id: string) => {
@@ -30,7 +32,7 @@ export function useCycleLevel() {
       await repo.setStockLevel(id, level)
       if (level === 'out') {
         repo.notify('stock_out', id).catch(() => {})
-        toast(`بلّغنا الشباب إن ${current.name} ${LEVEL_LABEL.out} 📣`)
+        toast(`${joke('stock_out', { item: current.name, name: me?.name })} بلّغنا الشباب 📣`)
       }
     } catch {
       toast('ما انحفظ، تأكد من النت 📡', 'err')

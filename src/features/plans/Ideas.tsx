@@ -9,6 +9,7 @@ import { parseOptionalSAR } from '../../lib/money'
 import { cleanUrl, fromLocalInput, rankIdeas, TITLE_MAX, toLocalInput, URL_MAX, type Idea } from '../../lib/plans'
 import { defaultStart } from './NightForm'
 import { useIdeas } from './usePlans'
+import { useJokeLine } from '../jokes/useJokes'
 
 function PromoteSheet({ idea, onClose }: { idea: Idea; onClose: () => void }) {
   const repo = useRepo()
@@ -108,6 +109,7 @@ export default function Ideas() {
   const { meId } = useMe()
   const { data: ideas = [], isLoading } = useIdeas()
   const [promoting, setPromoting] = useState<Idea | null>(null)
+  const emptyLine = useJokeLine('empty_plans')
   const open = rankIdeas(ideas.filter(i => !i.outingId))
   const done = ideas.filter(i => i.outingId)
 
@@ -127,7 +129,7 @@ export default function Ideas() {
       {!isLoading && open.length === 0 && (
         <div className="empty">
           <p className="empty-title">ولا فكرة 🦗</p>
-          <p className="muted">كل مرة "وين نروح؟" وبعدين نجلس بالاستراحة. اكتب أول فكرة.</p>
+          <p className="muted">{emptyLine}</p>
         </div>
       )}
       {open.length > 0 && (

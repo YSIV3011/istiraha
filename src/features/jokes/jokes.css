@@ -1,0 +1,5 @@
+.jokes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+.jokes h1 { margin: 0; }
+.jokes-intro { margin: -6px 0 0; }
+.jokes select { min-height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); padding: 0 12px; width: 100%; }
+.joke-text { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
