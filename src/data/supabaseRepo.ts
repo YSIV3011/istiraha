@@ -16,6 +16,19 @@ export class RepoError extends Error {
 }
 
 /** Postgres `raise exception 'code'` arrives as error.message = 'code'. */
+/** The server returns at most 1000 rows per request (config.toml max_rows); read page by page until a short page. */
+export const PAGE = 1000
+export async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message?: string } | null }>): Promise<T[]> {
+  const out: T[] = []
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await page(from, from + PAGE - 1)
+    if (error) throw rpcError(error)
+    const rows = (data ?? []) as T[]
+    out.push(...rows)
+    if (rows.length < PAGE) return out
+  }
+}
+
 export function rpcError(e: { message?: string } | null): RepoError {
   return new RepoError(e?.message?.trim() || 'failed')
 }
@@ -231,9 +244,9 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
 
     async expenses() {
       await ensureSession()
-      const { data, error } = await sb.from('expenses').select(EXPENSE_SELECT).is('deleted_at', null).order('spent_at', { ascending: false })
-      if (error) throw rpcError(error)
-      return (data as ExpenseRow[]).map(toExpense)
+      const rows = await fetchAll<ExpenseRow>((from, to) => sb.from('expenses').select(EXPENSE_SELECT).is('deleted_at', null)
+        .order('spent_at', { ascending: false }).order('id').range(from, to))
+      return rows.map(toExpense)
     },
 
     async trash() {
@@ -251,10 +264,9 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
 
     async transfers() {
       await ensureSession()
-      const { data, error } = await sb.from('transfers').select('id, from_id, to_id, amount_h, created_at, created_by, deleted_at')
-        .is('deleted_at', null).order('created_at', { ascending: false })
-      if (error) throw rpcError(error)
-      return (data as TransferRow[]).map(toTransfer)
+      const rows = await fetchAll<TransferRow>((from, to) => sb.from('transfers').select('id, from_id, to_id, amount_h, created_at, created_by, deleted_at')
+        .is('deleted_at', null).order('created_at', { ascending: false }).order('id').range(from, to))
+      return rows.map(toTransfer)
     },
 
     async addTransfer(fromId, toId, amountH) {
@@ -279,9 +291,9 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
 
     async votes() {
       await ensureSession()
-      const { data, error } = await sb.from('votes').select('*, vote_ballots(member_id, choice)').order('created_at', { ascending: false })
-      if (error) throw rpcError(error)
-      return (data as VoteRow[]).map(toVote)
+      const rows = await fetchAll<VoteRow>((from, to) => sb.from('votes').select('*, vote_ballots(member_id, choice)')
+        .order('created_at', { ascending: false }).order('id').range(from, to))
+      return rows.map(toVote)
     },
 
     createVote: d => rpc<string>('create_vote', { p: d }),
@@ -409,9 +421,9 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
 
     async activityBetween(entity, fromIso, toIso) {
       await ensureSession()
-      const { data, error } = await sb.from('activity_log').select('*').eq('entity', entity).gte('at', fromIso).lt('at', toIso).order('at')
-      if (error) throw rpcError(error)
-      return (data as ActivityRow[]).map(toActivity)
+      const rows = await fetchAll<ActivityRow>((from, to) => sb.from('activity_log').select('*').eq('entity', entity)
+        .gte('at', fromIso).lt('at', toIso).order('at').order('id').range(from, to))
+      return rows.map(toActivity)
     },
 
     subscribe(onChange) {

@@ -80,3 +80,26 @@ it('toWatch collects votes and ratings', () => {
   expect(toWatch({ id: 'w', title: 'الدحيح', kind: 'show', url: null, created_by: 'a', created_at: 'x', watched_at: null, watch_votes: [{ member_id: 'b' }], watch_ratings: [{ member_id: 'c', stars: 4 }] }))
     .toMatchObject({ votes: ['b'], ratings: [{ memberId: 'c', stars: 4 }], watchedAt: null })
 })
+
+describe('fetchAll', () => {
+  it('pages past the server row cap (1000) so balances see every expense', async () => {
+    const { fetchAll } = await import('./supabaseRepo')
+    const rows = Array.from({ length: 2500 }, (_, i) => ({ n: i }))
+    const asked: [number, number][] = []
+    const all = await fetchAll<{ n: number }>((from, to) => {
+      asked.push([from, to])
+      return Promise.resolve({ data: rows.slice(from, Math.min(to + 1, from + 1000)), error: null })
+    })
+    expect(all).toHaveLength(2500)
+    expect(all[2499]).toEqual({ n: 2499 })
+    expect(asked).toEqual([[0, 999], [1000, 1999], [2000, 2999]])
+  })
+
+  it('stops after one short page and passes errors on', async () => {
+    const { fetchAll } = await import('./supabaseRepo')
+    let calls = 0
+    expect(await fetchAll(() => { calls++; return Promise.resolve({ data: [{ a: 1 }], error: null }) })).toEqual([{ a: 1 }])
+    expect(calls).toBe(1)
+    await expect(fetchAll(() => Promise.resolve({ data: null, error: { message: 'boom', code: 'X' } }))).rejects.toThrow()
+  })
+})
