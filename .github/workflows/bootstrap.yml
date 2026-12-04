@@ -41,5 +41,5 @@ jobs:
           echo "::add-mask::$pub"
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           subject="https://${owner}.github.io/${GITHUB_REPOSITORY#*/}/"
-          supabase secrets set --project-ref "$REF" VAPID_PUBLIC_KEY="$pub" VAPID_PRIVATE_KEY="$priv" VAPID_SUBJECT="$subject" > /dev/null
+          supabase secrets set --project-ref "$REF" --yes VAPID_PUBLIC_KEY="$pub" VAPID_PRIVATE_KEY="$priv" VAPID_SUBJECT="$subject" > /dev/null
           echo "Push keys created and saved in Supabase."

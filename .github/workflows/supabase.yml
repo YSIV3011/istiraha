@@ -41,11 +41,11 @@ jobs:
       - run: supabase config push --project-ref "$REF" --yes
       - name: Function secrets
         if: env.GEMINI_API_KEY != ''
-        run: supabase secrets set --project-ref "$REF" GEMINI_API_KEY="$GEMINI_API_KEY" GEMINI_MODEL="$GEMINI_MODEL"
+        run: supabase secrets set --project-ref "$REF" --yes GEMINI_API_KEY="$GEMINI_API_KEY" GEMINI_MODEL="$GEMINI_MODEL"
       - name: Deploy functions
         run: |
           if find supabase/functions -mindepth 2 -maxdepth 2 -name index.ts 2>/dev/null | grep -v _shared | grep -q .; then
-            supabase functions deploy --project-ref "$REF"
+            supabase functions deploy --project-ref "$REF" --yes
           else
             echo "No functions yet."
           fi
