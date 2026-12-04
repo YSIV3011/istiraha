@@ -1,7 +1,8 @@
 // POST { kind, id } with the member's session token. Works out who gets the push on the server, then sends it.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { messageFor, NOTIFY_KINDS, recipientsFor, type MessageInput, type NotifyKind, type RecipientContext } from '../_shared/recipients.ts'
-import { getSender, json, preflight, type Subscription } from '../_shared/webpush.ts'
+import { callerMemberId, json, preflight } from '../_shared/http.ts'
+import { getSender, type Subscription } from '../_shared/webpush.ts'
 
 const USER_KINDS: NotifyKind[] = ['expense', 'vote', 'transfer', 'stock_out']
 
@@ -10,12 +11,8 @@ Deno.serve(async req => {
   if (req.method !== 'POST') return json({ error: 'method' }, 405)
 
   const url = Deno.env.get('SUPABASE_URL')!
-  const caller = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
-    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
-    auth: { persistSession: false },
-  })
-  const { data: actorId, error: whoErr } = await caller.rpc('current_member_id')
-  if (whoErr || !actorId) return json({ error: 'not_member' }, 403)
+  const actorId = await callerMemberId(req)
+  if (!actorId) return json({ error: 'not_member' }, 403)
 
   let body: { kind?: unknown; id?: unknown }
   try { body = await req.json() } catch { return json({ error: 'bad_request' }, 400) }

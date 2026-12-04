@@ -3,7 +3,7 @@ import { RESTORE_DAYS } from '../lib/rules'
 import { SEED_STOCK } from '../lib/stock'
 import { statusOf, VOTE_DAYS } from '../lib/votes'
 import { expenseItems, itemsKey, orderTitle, PLACE_MAX, validItem } from '../lib/orders'
-import type { ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, GroupOrder, Member, NotifyKind, StockItem, TableName, Transfer, Vote } from './types'
+import type { AiReceipt, ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, GroupOrder, Member, NotifyKind, StockItem, TableName, Transfer, Vote } from './types'
 import { NOTIFY_KINDS } from './types'
 
 /** In-memory Repo: same rules as the database. Used by tests, e2e and demo mode (VITE_DATA=memory). */
@@ -32,6 +32,8 @@ export type MemoryState = {
   votes: Vote[]
   orders: GroupOrder[]
   receipts: Record<string, Blob>
+  /** What the fake AI answers (tests set it). */
+  aiResult: AiReceipt | 'quota' | 'failed'
   pushPublicKey: string | null
   pushSubscriptions: { memberId: string; sub: PushSubscriptionJSON }[]
   prefs: Record<string, Partial<Record<NotifyKind, boolean>>>
@@ -47,7 +49,7 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
   const now = opts.now ?? (() => new Date())
   const listeners = new Set<(t: TableName) => void>()
   const state: MemoryState = { setupDone: false, inviteCode: '', members: [], meId: null, attendance: [], expenses: [], activity: [], transfers: [],
-    votes: [], orders: [], receipts: {}, pushPublicKey: null, pushSubscriptions: [], prefs: {},
+    votes: [], orders: [], receipts: {}, aiResult: 'failed', pushPublicKey: null, pushSubscriptions: [], prefs: {},
     stock: SEED_STOCK.map((s, i) => ({ id: newId(), ...s, level: 'ok' as const, sort: i, updatedBy: null, updatedAt: now().toISOString(), deletedAt: null })) }
   const notified: { kind: NotifyKind; id: string }[] = []
   const emit = (table: TableName) => listeners.forEach(l => l(table))
@@ -305,6 +307,11 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
       const b = state.receipts[path]
       if (!b) throw new Error('not_found')
       return typeof URL.createObjectURL === 'function' ? URL.createObjectURL(b) : `memory:${path}`
+    },
+
+    async scanReceiptAI() {
+      requireMe()
+      return clone(state.aiResult)
     },
 
     async orders() {

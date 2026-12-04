@@ -5,7 +5,7 @@ import Sheet from '../../components/Sheet'
 import { useToast } from '../../components/Toast'
 import VoteWarning from '../../components/VoteWarning'
 import { useMe, useMembers, useRepo } from '../../data/RepoContext'
-import { CATEGORY_EMOJI, CATEGORY_LABELS, type Category, type ExpenseDraft, type Shares } from '../../data/types'
+import { CATEGORY_EMOJI, CATEGORY_LABELS, type AiReceipt, type Category, type ExpenseDraft, type Shares } from '../../data/types'
 import { defaultParticipants } from '../../lib/attendance'
 import { formatSAR, parseSAR } from '../../lib/money'
 import { VOTE_THRESHOLD_H } from '../../lib/rules'
@@ -14,6 +14,7 @@ import { statusOf } from '../../lib/votes'
 import { useVotes } from '../votes/useVotes'
 import { useTonight } from '../attendance/useTonight'
 import ReceiptButton, { type ReceiptScan } from '../receipt/ReceiptButton'
+import AiItemsEditor from '../receipt/AiItemsEditor'
 import { zatcaDate } from '../../lib/zatca'
 import './expenses.css'
 
@@ -52,6 +53,8 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
   const [voteId, setVoteId] = useState<string | null>(prefill.voteId ?? null)
   const [receipt, setReceipt] = useState<Blob | null>(null)
   const [scanned, setScanned] = useState<{ spentAt: string | null } | null>(null)
+  const [ai, setAi] = useState<AiReceipt | null>(null)
+  const [aiBusy, setAiBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -81,6 +84,21 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
       toast('قريت الفاتورة من الباركود ✅')
     } else if (qrText) toast('هذا باركود بس مو فاتورة ضريبية 🤨 الصورة انحفظت، كمّل يدوي')
     else toast('ما لقيت باركود — جرّب الذكاء الاصطناعي')
+  }
+  const readWithAi = async () => {
+    if (!receipt || aiBusy) return
+    setAiBusy(true)
+    try {
+      const r = await repo.scanReceiptAI(receipt)
+      if (r === 'quota') toast('الذكاء الاصطناعي تعب اليوم 😴 دخّلها يدوي', 'err')
+      else if (r === 'failed') toast('ما قدر يقرأها 🤷 دخّلها يدوي', 'err')
+      else if (r.items.length === 0) toast('ما لقى أصناف في الصورة 🤷 دخّلها يدوي', 'err')
+      else setAi(r)
+    } catch {
+      toast('ما قدر يقرأها 🤷 دخّلها يدوي', 'err')
+    } finally {
+      setAiBusy(false)
+    }
   }
   const canSave = totalH !== null && participants.length > 0 && !busy && (method === 'equal' || (!customBad && remainingH === 0))
 
@@ -143,6 +161,15 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
     }
   }
 
+  if (ai && receipt) {
+    return (
+      <Sheet open onClose={onClose} title="فاتورة صنف صنف">
+        <AiItemsEditor receipt={ai} photo={receipt} participants={participants.length ? participants : order} category={category}
+          onBack={() => setAi(null)} onSaved={onClose} />
+      </Sheet>
+    )
+  }
+
   return (
     <Sheet open onClose={onClose} title={editing ? 'تعديل المصروف' : 'مصروف جديد'}>
       <form className="xform" onSubmit={save} noValidate>
@@ -160,8 +187,13 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
           {receipt && (
             <p className="receipt-attached">
               <span><span aria-hidden="true">📎 </span>الفاتورة مرفقة</span>
-              <button type="button" onClick={() => setReceipt(null)}>شيلها</button>
+              <button type="button" onClick={() => { setReceipt(null); setScanned(null) }}>شيلها</button>
             </p>
+          )}
+          {receipt && !scanned && !editing && (
+            <button type="button" className="btn btn-ghost btn-small ai-btn" disabled={aiBusy} onClick={() => void readWithAi()}>
+              {aiBusy ? 'يقرأ الفاتورة…' : <>خلّ الذكاء الاصطناعي يقرأها <span aria-hidden="true">🤖</span></>}
+            </button>
           )}
         </div>
 

@@ -60,13 +60,4 @@ export function getSender(): Promise<Sender> | null {
   return sender
 }
 
-export const cors = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-}
-
-export const preflight = () => new Response(null, { status: 204, headers: cors })
-
-export const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
+export { cors, json, preflight } from './http.ts'

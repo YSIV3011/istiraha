@@ -36,6 +36,9 @@ export function parseSAR(input: string): number | null {
   return Number.isSafeInteger(h) && h > 0 ? h : null
 }
 
+/** For optional amounts (fees, discount): empty is zero, anything unreadable is null. */
+export const parseOptionalSAR = (input: string): number | null => (input.trim() === '' ? 0 : parseSAR(input))
+
 /** "1,234.50 ر.س". With sign, positive values get "+" and negative "-". */
 export function formatSAR(h: number, opts: { sign?: boolean } = {}): string {
   const abs = Math.abs(Math.round(h))

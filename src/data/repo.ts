@@ -1,4 +1,4 @@
-import type { ActivityEntry, Attendance, AttendanceStatus, ClaimResult, Expense, ExpenseDraft, GroupOrder, JoinMember, Member, NewOrderItem, NotifyKind, StockItem, StockLevel, TableName, Transfer, Vote } from './types'
+import type { ActivityEntry, AiReceipt, Attendance, AttendanceStatus, ClaimResult, Expense, ExpenseDraft, GroupOrder, JoinMember, Member, NewOrderItem, NotifyKind, StockItem, StockLevel, TableName, Transfer, Vote } from './types'
 
 export interface AuthRepo {
   groupStatus(): Promise<'empty' | 'ready'>
@@ -34,6 +34,8 @@ export interface ExpensesRepo {
   uploadReceipt(b: Blob): Promise<string>
   /** A short-lived link to show a stored receipt photo. */
   receiptUrl(path: string): Promise<string>
+  /** Reads a receipt photo's line items with the free AI tier. Never throws: 'quota' when today's free uses are gone. */
+  scanReceiptAI(b: Blob): Promise<AiReceipt | 'quota' | 'failed'>
   /** Soft delete. Throws 'not_found' if already gone. */
   deleteExpense(id: string): Promise<void>
   /** Throws 'not_found' (not deleted) | 'too_old' (deleted 30+ days ago). */

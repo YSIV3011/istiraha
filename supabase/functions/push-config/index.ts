@@ -1,5 +1,5 @@
 // GET → { publicKey }: the VAPID public key the app subscribes with. Public by design.
-import { json, preflight } from '../_shared/webpush.ts'
+import { json, preflight } from '../_shared/http.ts'
 
 Deno.serve(req => {
   if (req.method === 'OPTIONS') return preflight()

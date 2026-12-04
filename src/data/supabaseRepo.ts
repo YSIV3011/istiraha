@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Repo } from './repo'
 import { RESTORE_DAYS } from '../lib/rules'
 import { NOTIFY_KINDS } from './types'
+import { normalizeAiReceipt } from '../../supabase/functions/_shared/receiptSchema'
 import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, GroupOrder, JoinMember, Member, NotifyKind, StockItem, StockLevel, Transfer, Vote } from './types'
 
 /** Supabase-backed Repo. Every write is an RPC; reads go through row-level security. */
@@ -241,6 +242,21 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
       const { data, error } = await sb.storage.from('receipts').createSignedUrl(path, 3600)
       if (error || !data) throw rpcError(error)
       return data.signedUrl
+    },
+
+    async scanReceiptAI(b) {
+      try {
+        await ensureSession()
+        const bytes = new Uint8Array(await b.arrayBuffer())
+        let bin = ''
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+        const { data, error } = await sb.functions.invoke('scan-receipt', { body: { image: btoa(bin), mime: b.type || 'image/jpeg' } })
+        if (error) return 'failed'
+        if (data?.error === 'quota') return 'quota'
+        return normalizeAiReceipt(data) ?? 'failed'
+      } catch {
+        return 'failed'
+      }
     },
 
     async orders() {

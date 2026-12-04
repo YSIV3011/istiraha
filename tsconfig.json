@@ -14,5 +14,5 @@
     "types": ["vite/client", "vitest/globals", "node"]
   },
   "include": ["src", "vitest.setup.ts", "e2e", "sqltest", "supabase/functions/_shared", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"],
-  "exclude": ["supabase/functions/_shared/webpush.ts"]
+  "exclude": ["supabase/functions/_shared/webpush.ts", "supabase/functions/_shared/http.ts"]
 }

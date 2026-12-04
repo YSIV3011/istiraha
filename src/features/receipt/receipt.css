@@ -5,3 +5,19 @@
 .receipt-attached button { min-height: 36px; padding: 0 12px; border-radius: var(--r-chip); border: 1px solid var(--line); background: transparent; color: var(--muted); }
 .receipt-thumb { display: block; padding: 0; border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; background: var(--card); max-width: 160px; }
 .receipt-thumb img { display: block; width: 100%; height: auto; max-height: 220px; object-fit: cover; }
+
+.ai-btn { justify-self: start; }
+.ai-editor { gap: 14px; }
+.ai-intro { margin: 0; font-weight: 600; }
+.ai-total { margin: 0; font-size: var(--fs-s); color: var(--muted); }
+.ai-total.warn { color: var(--warn); }
+.ai-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ai-row { display: grid; gap: 8px; padding: 12px; border-radius: 16px; background: var(--card-2); }
+.ai-row-top { display: flex; gap: 8px; align-items: center; }
+.ai-row input { min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); padding: 8px 12px; min-width: 0; }
+.ai-name { flex: 1; font-weight: 600; }
+.ai-remove { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); }
+.ai-row-nums { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
+.ai-num { display: grid; gap: 4px; font-size: var(--fs-xs); color: var(--muted); }
+.ai-who .chip { min-height: 36px; padding: 0 12px; font-size: var(--fs-xs); }
+.ai-extras { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }

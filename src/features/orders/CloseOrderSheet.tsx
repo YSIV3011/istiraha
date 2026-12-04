@@ -7,13 +7,10 @@ import { useToast } from '../../components/Toast'
 import { qk } from '../../data/queries'
 import { useMe, useMembers, useRepo } from '../../data/RepoContext'
 import type { ExpenseDraft, GroupOrder } from '../../data/types'
-import { parseSAR } from '../../lib/money'
+import { parseOptionalSAR as optionalH } from '../../lib/money'
 import { expenseItems, orderTitle } from '../../lib/orders'
 import { computeShares, SplitError } from '../../lib/split'
 import '../expenses/expenses.css'
-
-/** Optional amount: empty means zero; anything unreadable is null. */
-const optionalH = (s: string) => (s.trim() === '' ? 0 : parseSAR(s))
 
 /** Starter only: fees, discount and who paid, a preview of what each person owes, then one expense split per item. */
 export default function CloseOrderSheet({ order, onClose }: { order: GroupOrder; onClose: () => void }) {

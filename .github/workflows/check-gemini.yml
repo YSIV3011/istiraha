@@ -1,0 +1,28 @@
+name: check-gemini
+
+# Run by hand (Actions → check-gemini → Run workflow). Lists the Gemini models the key can use for
+# reading receipts, so GEMINI_MODEL can be set to one of them. Prints model names only, never the key.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - name: List models
+        run: |
+          set -euo pipefail
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::Missing GEMINI_API_KEY. Add it under Settings, Secrets and variables, Actions."
+            exit 1
+          fi
+          curl -sS --fail-with-body -H "x-goog-api-key: $GEMINI_API_KEY" \
+            "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200" \
+            | jq -r '.models[] | select(.supportedGenerationMethods | index("generateContent")) | .name | sub("^models/"; "")' \
+            | grep -Ei 'flash' | sort
+          echo "Pick a Flash or Flash-Lite model above and set it: Settings, Secrets and variables, Actions, Variables, GEMINI_MODEL."

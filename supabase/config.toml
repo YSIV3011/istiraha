@@ -24,9 +24,12 @@ enable_anonymous_sign_ins = true
 [auth.email]
 enable_signup = false
 
-# Both functions check the caller themselves (send-push asks the database who the caller is).
+# These functions check the caller themselves (they ask the database who the caller is).
 [functions.push-config]
 verify_jwt = false
 
 [functions.send-push]
+verify_jwt = false
+
+[functions.scan-receipt]
 verify_jwt = false
