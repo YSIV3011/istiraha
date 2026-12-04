@@ -10,6 +10,12 @@ export const isLive = (env: Env) => env.VITE_DATA !== 'memory' && !!env.VITE_SUP
 
 /** Production uses Supabase; tests, e2e and local demo (VITE_DATA=memory or no keys) use the in-memory repo. */
 export function pickRepo(env: Env): Repo {
-  if (!isLive(env)) return createMemoryRepo({ seed: 'demo' })
+  if (!isLive(env)) {
+    if (!import.meta.env.DEV) return createMemoryRepo({ seed: 'demo' })
+    // Dev server only (stripped from builds): one shared demo repo, so the e2e tests can act as the other four members.
+    // (Strict Mode runs the App's state initializer twice; both calls must get the same repo.)
+    const g = globalThis as { __demoRepo?: Repo }
+    return (g.__demoRepo ??= createMemoryRepo({ seed: 'demo' }))
+  }
   return createSupabaseRepo(makeSupabase(env.VITE_SUPABASE_URL!, env.VITE_SUPABASE_KEY!))
 }
