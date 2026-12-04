@@ -1,0 +1,7 @@
+.amount-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.receipt-btn { min-width: 44px; min-height: 44px; border-radius: 14px; border: 1px solid var(--line); background: var(--card-2); font-size: 20px; }
+.receipt-btn:disabled { opacity: 0.6; }
+.receipt-attached { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; font-size: var(--fs-s); color: var(--muted); }
+.receipt-attached button { min-height: 36px; padding: 0 12px; border-radius: var(--r-chip); border: 1px solid var(--line); background: transparent; color: var(--muted); }
+.receipt-thumb { display: block; padding: 0; border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; background: var(--card); max-width: 160px; }
+.receipt-thumb img { display: block; width: 100%; height: auto; max-height: 220px; object-fit: cover; }

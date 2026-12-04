@@ -13,6 +13,8 @@ import { computeShares } from '../../lib/split'
 import { statusOf } from '../../lib/votes'
 import { useVotes } from '../votes/useVotes'
 import { useTonight } from '../attendance/useTonight'
+import ReceiptButton, { type ReceiptScan } from '../receipt/ReceiptButton'
+import { zatcaDate } from '../../lib/zatca'
 import './expenses.css'
 
 const CATEGORIES = Object.keys(CATEGORY_LABELS) as Category[]
@@ -48,6 +50,8 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
     startCustom ? Object.fromEntries(Object.entries(prefill.shares!).map(([k, v]) => [k, hToInput(v)])) : {})
   const [note, setNote] = useState(prefill.note ?? '')
   const [voteId, setVoteId] = useState<string | null>(prefill.voteId ?? null)
+  const [receipt, setReceipt] = useState<Blob | null>(null)
+  const [scanned, setScanned] = useState<{ spentAt: string | null } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -67,6 +71,16 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
     setVoteId(v ? v.id : null)
     if (v && !amount.trim()) setAmount(hToInput(v.estH))
     if (v && !title.trim()) setTitle(v.title)
+  }
+  const onScan = ({ photo, invoice, qrText }: ReceiptScan) => {
+    setReceipt(photo)
+    if (invoice) {
+      setAmount(hToInput(invoice.totalH))
+      setTitle(invoice.seller.slice(0, 80))
+      setScanned({ spentAt: zatcaDate(invoice.timestamp) })
+      toast('قريت الفاتورة من الباركود ✅')
+    } else if (qrText) toast('هذا باركود بس مو فاتورة ضريبية 🤨 الصورة انحفظت، كمّل يدوي')
+    else toast('ما لقيت باركود — جرّب الذكاء الاصطناعي')
   }
   const canSave = totalH !== null && participants.length > 0 && !busy && (method === 'equal' || (!customBad && remainingH === 0))
 
@@ -93,13 +107,22 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
       id: prefill.id,
       title: title.trim() || CATEGORY_LABELS[category],
       totalH, category, payerId: payer,
-      spentAt: prefill.spentAt ?? new Date().toISOString(),
+      spentAt: scanned?.spentAt ?? prefill.spentAt ?? new Date().toISOString(),
       splitMethod: keepItems ? 'items' : method,
       forApartment, voteId: forApartment ? voteId : null, receiptPath: prefill.receiptPath ?? null,
-      note: note.trim(), source: prefill.source ?? 'manual', shares, items: prefill.items ?? [],
+      note: note.trim(), source: scanned ? 'qr' : prefill.source ?? 'manual', shares, items: prefill.items ?? [],
     }
     setBusy(true)
     setError(null)
+    if (receipt) {
+      try {
+        draft.receiptPath = await repo.uploadReceipt(receipt)
+      } catch {
+        setError('ما قدرنا نرفع صورة الفاتورة. تأكد من النت، أو شيل الصورة واحفظ بدونها.')
+        setBusy(false)
+        return
+      }
+    }
     try {
       const id = await repo.saveExpense(draft)
       repo.notify('expense', id).catch(() => {})
@@ -124,13 +147,22 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
     <Sheet open onClose={onClose} title={editing ? 'تعديل المصروف' : 'مصروف جديد'}>
       <form className="xform" onSubmit={save} noValidate>
         <div className="amount-field">
-          <label htmlFor="xform-amount" className="field-label">المبلغ</label>
+          <div className="amount-head">
+            <label htmlFor="xform-amount" className="field-label">المبلغ</label>
+            <ReceiptButton onScan={onScan} />
+          </div>
           <div className={`amount-box${amountBad ? ' bad' : totalH ? ' ok' : ''}`}>
             <input id="xform-amount" inputMode="decimal" dir="ltr" autoComplete="off" placeholder="0" autoFocus={!editing}
               value={amount} onChange={e => setAmount(e.target.value)} aria-invalid={amountBad} />
             <span className="amount-cur" aria-hidden="true">ر.س</span>
           </div>
           {amountBad && <p className="field-error" role="alert">الرقم مو مفهوم</p>}
+          {receipt && (
+            <p className="receipt-attached">
+              <span><span aria-hidden="true">📎 </span>الفاتورة مرفقة</span>
+              <button type="button" onClick={() => setReceipt(null)}>شيلها</button>
+            </p>
+          )}
         </div>
 
         <label className="field">

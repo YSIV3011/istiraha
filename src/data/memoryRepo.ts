@@ -31,6 +31,7 @@ export type MemoryState = {
   stock: (StockItem & { deletedAt: string | null })[]
   votes: Vote[]
   orders: GroupOrder[]
+  receipts: Record<string, Blob>
   pushPublicKey: string | null
   pushSubscriptions: { memberId: string; sub: PushSubscriptionJSON }[]
   prefs: Record<string, Partial<Record<NotifyKind, boolean>>>
@@ -46,7 +47,7 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
   const now = opts.now ?? (() => new Date())
   const listeners = new Set<(t: TableName) => void>()
   const state: MemoryState = { setupDone: false, inviteCode: '', members: [], meId: null, attendance: [], expenses: [], activity: [], transfers: [],
-    votes: [], orders: [], pushPublicKey: null, pushSubscriptions: [], prefs: {},
+    votes: [], orders: [], receipts: {}, pushPublicKey: null, pushSubscriptions: [], prefs: {},
     stock: SEED_STOCK.map((s, i) => ({ id: newId(), ...s, level: 'ok' as const, sort: i, updatedBy: null, updatedAt: now().toISOString(), deletedAt: null })) }
   const notified: { kind: NotifyKind; id: string }[] = []
   const emit = (table: TableName) => listeners.forEach(l => l(table))
@@ -291,6 +292,19 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
 
     async votes() {
       return clone([...state.votes].reverse())
+    },
+
+    async uploadReceipt(b) {
+      requireMe()
+      const path = `${newId()}.jpg`
+      state.receipts[path] = b
+      return path
+    },
+
+    async receiptUrl(path) {
+      const b = state.receipts[path]
+      if (!b) throw new Error('not_found')
+      return typeof URL.createObjectURL === 'function' ? URL.createObjectURL(b) : `memory:${path}`
     },
 
     async orders() {

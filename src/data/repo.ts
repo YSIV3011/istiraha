@@ -30,6 +30,10 @@ export interface ExpensesRepo {
   trash(): Promise<Expense[]>
   /** Creates (no id) or updates. Throws 'shares_mismatch' | 'not_found' | 'bad_vote' (vote not approved) | 'vote_used' (linked to another expense). Returns the id. */
   saveExpense(d: ExpenseDraft): Promise<string>
+  /** Stores a receipt photo; returns its path for ExpenseDraft.receiptPath. */
+  uploadReceipt(b: Blob): Promise<string>
+  /** A short-lived link to show a stored receipt photo. */
+  receiptUrl(path: string): Promise<string>
   /** Soft delete. Throws 'not_found' if already gone. */
   deleteExpense(id: string): Promise<void>
   /** Throws 'not_found' (not deleted) | 'too_old' (deleted 30+ days ago). */

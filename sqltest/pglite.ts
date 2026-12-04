@@ -4,7 +4,7 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** Stand-ins for what Supabase provides: auth schema + uid(), API roles, realtime publication, default grants. */
+/** Stand-ins for what Supabase provides: auth schema + uid(), API roles, realtime publication, storage tables, default grants. */
 const STUB = `
 create schema auth;
 create table auth.users (id uuid primary key);
@@ -13,12 +13,18 @@ create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin bypassrls;
 create publication supabase_realtime;
+create schema storage;
+create table storage.buckets (id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text, owner uuid, created_at timestamptz default now());
+alter table storage.objects enable row level security;
 `
 const GRANTS = `
 grant usage on schema public to anon, authenticated;
 grant all on all tables in schema public to anon, authenticated;
 grant execute on all functions in schema public to anon, authenticated;
 grant usage on schema auth to anon, authenticated;
+grant usage on schema storage to anon, authenticated;
+grant all on all tables in schema storage to anon, authenticated;
 `
 
 export type TestDb = Awaited<ReturnType<typeof makeDb>>

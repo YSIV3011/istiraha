@@ -228,6 +228,21 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
 
     createVote: d => rpc<string>('create_vote', { p: d }),
 
+    async uploadReceipt(b) {
+      await ensureSession()
+      const path = `${crypto.randomUUID()}.jpg`
+      const { error } = await sb.storage.from('receipts').upload(path, b, { contentType: b.type || 'image/jpeg', upsert: false })
+      if (error) throw rpcError(error)
+      return path
+    },
+
+    async receiptUrl(path) {
+      await ensureSession()
+      const { data, error } = await sb.storage.from('receipts').createSignedUrl(path, 3600)
+      if (error || !data) throw rpcError(error)
+      return data.signedUrl
+    },
+
     async orders() {
       await ensureSession()
       const { data, error } = await sb.from('group_orders').select('*, order_items(*)').order('created_at', { ascending: false })

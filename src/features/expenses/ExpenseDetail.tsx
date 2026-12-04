@@ -13,6 +13,20 @@ import { useVotes } from '../votes/useVotes'
 import { useExpenseForm } from './ExpenseFormContext'
 import { expenseChanges, VERB } from './history'
 import './expenses.css'
+import '../receipt/receipt.css'
+
+/** The stored receipt photo, through a short-lived link; tap to open it full size. */
+function ReceiptThumb({ path }: { path: string }) {
+  const repo = useRepo()
+  const { data: url, isError } = useQuery({ queryKey: ['receipt', path], queryFn: () => repo.receiptUrl(path), staleTime: 50 * 60_000 })
+  if (isError) return <p className="muted small">الصورة ما فتحت، تأكد من النت.</p>
+  if (!url) return <p className="muted small">لحظة…</p>
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" className="receipt-thumb">
+      <img src={url} alt="صورة الفاتورة" />
+    </a>
+  )
+}
 
 function History({ entries, nameOf }: { entries: ActivityEntry[]; nameOf: (id: string | null) => string }) {
   return (
@@ -117,6 +131,13 @@ export default function ExpenseDetail() {
           ))}
         </ul>
       </section>
+
+      {e.receiptPath && (
+        <section className="detail-card" aria-labelledby="receipt-h">
+          <h2 id="receipt-h">الفاتورة</h2>
+          <ReceiptThumb path={e.receiptPath} />
+        </section>
+      )}
 
       {e.items.length > 0 && (
         <section className="detail-card" aria-labelledby="items-h">
