@@ -11,26 +11,41 @@ import { hToInput } from '../expenses/ExpenseForm'
 import './receipt.css'
 
 type Row = { key: number; name: string; qty: string; price: string; memberIds: string[] }
-type Props = { receipt: AiReceipt; photo: Blob; participants: string[]; category: Category; onBack: () => void; onSaved: () => void }
+/**
+ * mode 'ai': rows come from what the AI read off the photo. 'manual': typed by hand (starts with one empty row).
+ * base: the expense being edited (its id, items, payer, date, receipt are kept).
+ */
+type Props = {
+  receipt: AiReceipt; photo: Blob | null; participants: string[]; category: Category; onBack: () => void; onSaved: () => void
+  mode?: 'ai' | 'manual'; base?: Partial<ExpenseDraft>
+}
+const blankRow = (): Row => ({ key: nextKey++, name: '', qty: '1', price: '', memberIds: [] })
+const NO_RECEIPT: AiReceipt = { store: null, date: null, totalH: null, items: [], mismatch: false }
+export { NO_RECEIPT }
 
 let nextKey = 0
 const rowLabel = (r: Row, i: number) => r.name.trim() || `الصنف ${i + 1}`
 
 /** Review what the AI read: fix names, quantities and prices, pick who shares each item, then save one per-item expense. */
-export default function AiItemsEditor({ receipt, photo, participants, category, onBack, onSaved }: Props) {
+export default function AiItemsEditor({ receipt, photo, participants, category, onBack, onSaved, mode = 'ai', base }: Props) {
   const repo = useRepo()
   const qc = useQueryClient()
   const toast = useToast()
   const { meId } = useMe()
   const { data: members = [] } = useMembers()
   const order = members.map(m => m.id)
-  const [title, setTitle] = useState(receipt.store ?? '')
-  const [rows, setRows] = useState<Row[]>(() => receipt.items.map(i => ({
-    key: nextKey++, name: i.name, qty: String(i.qty), price: hToInput(i.priceH), memberIds: [],
-  })))
-  const [fees, setFees] = useState('')
-  const [discount, setDiscount] = useState('')
-  const [payerId, setPayerId] = useState<string | null>(null)
+  const [title, setTitle] = useState(base?.title ?? receipt.store ?? '')
+  const [rows, setRows] = useState<Row[]>(() => {
+    const start = base?.items?.length ? base.items : receipt.items.map(i => ({ ...i, memberIds: [] as string[] }))
+    return start.length
+      ? start.map(i => ({ key: nextKey++, name: i.name, qty: String(i.qty), price: hToInput(i.priceH), memberIds: [...i.memberIds] }))
+      : [blankRow()]
+  })
+  // An edited expense's total minus its items is what was added (delivery) or taken off (discount).
+  const extraH = base?.items?.length && base.totalH ? base.totalH - base.items.reduce((s, i) => s + i.priceH * i.qty, 0) : 0
+  const [fees, setFees] = useState(extraH > 0 ? hToInput(extraH) : '')
+  const [discount, setDiscount] = useState(extraH < 0 ? hToInput(-extraH) : '')
+  const [payerId, setPayerId] = useState<string | null>(base?.payerId ?? null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const payer = payerId ?? meId ?? order[0]
@@ -71,41 +86,57 @@ export default function AiItemsEditor({ receipt, photo, participants, category, 
     if (!split || !canSave) return
     setBusy(true)
     setError(null)
-    let receiptPath: string
-    try {
-      // A retry after a failed save reuses the photo already uploaded instead of storing a second copy.
-      uploaded.current ??= await repo.uploadReceipt(photo)
-      receiptPath = uploaded.current
-    } catch {
-      setError('ما قدرنا نرفع صورة الفاتورة. تأكد من النت وجرّب مرة ثانية.')
-      setBusy(false)
-      return
+    let receiptPath = base?.receiptPath ?? null
+    if (photo) {
+      try {
+        // A retry after a failed save reuses the photo already uploaded instead of storing a second copy.
+        uploaded.current ??= await repo.uploadReceipt(photo)
+        receiptPath = uploaded.current
+      } catch {
+        setError('ما قدرنا نرفع صورة الفاتورة. تأكد من النت وجرّب مرة ثانية.')
+        setBusy(false)
+        return
+      }
     }
     const draft: ExpenseDraft = {
-      title: title.trim().slice(0, 80) || 'فاتورة', totalH: split.totalH, category, payerId: payer,
-      spentAt: (receipt.date && zatcaDate(receipt.date)) || new Date().toISOString(),
-      splitMethod: 'items', forApartment: false, voteId: null, receiptPath, note: '', source: 'ai',
+      id: base?.id, title: title.trim().slice(0, 80) || 'فاتورة', totalH: split.totalH, category: base?.category ?? category, payerId: payer,
+      spentAt: base?.spentAt || (receipt.date && zatcaDate(receipt.date)) || new Date().toISOString(),
+      splitMethod: 'items', forApartment: !!base?.forApartment, voteId: base?.voteId ?? null, receiptPath, note: base?.note ?? '',
+      source: base?.source ?? (mode === 'ai' ? 'ai' : 'manual'),
       items: items as ExpenseItem[], shares: split.shares,
     }
     try {
       const id = await repo.saveExpense(draft)
-      repo.notify('expense', id).catch(() => {})
+      if (!base?.id) repo.notify('expense', id).catch(() => {})
       for (const key of [['expenses'], ['history'], ['activity']]) void qc.invalidateQueries({ queryKey: key })
       toast('انحفظ ✓ صنف صنف')
       onSaved()
-    } catch {
-      setError('اللي عدّلته باقي. جرّب مرة ثانية لما يرجع النت.')
-      toast('ما انحفظ، تأكد من النت 📡', 'err')
+    } catch (err) {
+      const code = (err as Error).message
+      if (code === 'not_found') toast('أحد حذفها قبلك 🤷', 'err')
+      else if (code === 'forbidden') toast('بس اللي أضافها يقدر يعدّلها', 'err')
+      else {
+        setError('اللي عدّلته باقي. جرّب مرة ثانية لما يرجع النت.')
+        toast('ما انحفظ، تأكد من النت 📡', 'err')
+      }
     } finally {
       setBusy(false)
     }
   }
 
   const itemsH = (items.filter(Boolean) as ExpenseItem[]).reduce((s, i) => s + i.priceH * i.qty, 0)
+  // Everything with a price so far, owner picked or not: the running total while typing.
+  const typedH = rows.reduce((s, r) => {
+    const p = parseSAR(r.price)
+    const q = Number(r.qty)
+    return p && Number.isInteger(q) && q >= 1 ? s + p * q : s
+  }, 0)
 
   return (
     <section className="xform ai-editor" aria-label="راجع الأصناف">
-      <p className="ai-intro">قريت الفاتورة 🤖 شيّك على الأسعار، وكل صنف اضغط صاحبه — أو «الكل» إذا بينكم.</p>
+      <p className="ai-intro">{mode === 'ai'
+        ? 'قريت الفاتورة 🤖 شيّك على الأسعار، وكل صنف اضغط صاحبه — أو «الكل» إذا بينكم.'
+        : 'دخّل كل صنف وسعره، واضغط صاحبه — أو «الكل» إذا بينكم. المجموع ينحسب لحاله.'}</p>
       <label className="field">
         <span className="field-label">وش اشتريت؟</span>
         <input maxLength={80} value={title} placeholder="اسم المحل" onChange={e => setTitle(e.target.value)} />
@@ -116,6 +147,8 @@ export default function AiItemsEditor({ receipt, photo, participants, category, 
           {(receipt.mismatch || Math.abs(itemsH - receipt.totalH) > 100) && ' — ما يتطابقون، شيّك على الأسعار أو أضف التوصيل'}
         </p>
       )}
+
+      {receipt.totalH === null && <p className="ai-total">مجموع الأصناف <Money h={typedH} /></p>}
 
       <ol className="ai-rows">
         {rows.map((r, i) => {
@@ -149,7 +182,7 @@ export default function AiItemsEditor({ receipt, photo, participants, category, 
           )
         })}
       </ol>
-      <button type="button" className="btn btn-ghost btn-small" onClick={() => setRows(rs => [...rs, { key: nextKey++, name: '', qty: '1', price: '', memberIds: [] }])}>
+      <button type="button" className="btn btn-ghost btn-small" onClick={() => setRows(rs => [...rs, blankRow()])}>
         أضف صنف
       </button>
 

@@ -17,7 +17,7 @@ import { useTonight } from '../attendance/useTonight'
 import { useOutings } from '../plans/usePlans'
 import { outingParticipants } from '../../lib/plans'
 import ReceiptButton, { type ReceiptScan } from '../receipt/ReceiptButton'
-import AiItemsEditor from '../receipt/AiItemsEditor'
+import AiItemsEditor, { NO_RECEIPT } from '../receipt/AiItemsEditor'
 import { zatcaDate, type ZatcaInvoice } from '../../lib/zatca'
 import './expenses.css'
 
@@ -62,6 +62,7 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
   const [scanned, setScanned] = useState<{ spentAt: string | null } | null>(null)
   const [ai, setAi] = useState<AiReceipt | null>(null)
   const [aiBusy, setAiBusy] = useState(false)
+  const [byHand, setByHand] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -174,6 +175,7 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
     } catch (err) {
       const code = (err as Error).message
       if (code === 'not_found') toast('أحد حذفها قبلك 🤷', 'err')
+      else if (code === 'forbidden') toast('بس اللي أضافها يقدر يعدّلها', 'err')
       else if (code === 'vote_used' || code === 'bad_vote') setError('هالتصويت انربط بمصروف ثاني أو ما انقبل. اختر غيره أو شيله.')
       else if (code === 'shares_mismatch') setError('المجموع ما يطابق المبلغ')
       else {
@@ -185,11 +187,13 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
     }
   }
 
-  if (ai && receipt) {
+  if ((ai && receipt) || byHand) {
+    const base: Partial<ExpenseDraft> | undefined = editing ? prefill : title.trim() ? { title: title.trim() } : undefined
     return (
       <Sheet open onClose={onClose} title="فاتورة صنف صنف">
-        <AiItemsEditor receipt={ai} photo={receipt} participants={participants.length ? participants : order} category={category}
-          onBack={() => setAi(null)} onSaved={onClose} />
+        <AiItemsEditor receipt={ai && receipt ? ai : NO_RECEIPT} photo={receipt} mode={ai && receipt ? 'ai' : 'manual'} base={base}
+          participants={participants.length ? participants : order} category={category}
+          onBack={() => { setAi(null); setByHand(false) }} onSaved={onClose} />
       </Sheet>
     )
   }
@@ -213,6 +217,14 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
               <span><span aria-hidden="true">📎 </span>الفاتورة مرفقة</span>
               <button type="button" onClick={() => { setReceipt(null); setScanned(null); latestPhoto.current = null }}>شيلها</button>
             </p>
+          )}
+          {!editing && !receipt && (
+            <button type="button" className="btn btn-ghost btn-small ai-btn" onClick={() => setByHand(true)}>
+              عندك كذا صنف؟ دخّلها صنف صنف <span aria-hidden="true">🧾</span>
+            </button>
+          )}
+          {editing && prefill.splitMethod === 'items' && !!prefill.items?.length && (
+            <button type="button" className="btn btn-ghost btn-small ai-btn" onClick={() => setByHand(true)}>عدّل الأصناف</button>
           )}
           {receipt && !editing && (
             <button type="button" className="btn btn-ghost btn-small ai-btn" disabled={aiBusy} onClick={() => void readWithAi()}>

@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import Money from '../../components/Money'
 import { useToast } from '../../components/Toast'
-import { useRepo } from '../../data/RepoContext'
+import { useMe, useMembers, useRepo } from '../../data/RepoContext'
 import { qk } from '../../data/queries'
 import { CATEGORY_EMOJI } from '../../data/types'
 import { formatRiyadh } from '../../lib/time'
@@ -11,12 +11,15 @@ import './expenses.css'
 const RESTORE_ERRORS: Record<string, string> = {
   too_old: 'فات عليها 30 يوم، راحت للأبد 🪦',
   not_found: 'أحد رجّعها قبلك',
+  forbidden: 'بس اللي أضافها يقدر يرجّعها',
 }
 
 export default function Trash() {
   const repo = useRepo()
   const qc = useQueryClient()
   const toast = useToast()
+  const { meId } = useMe()
+  const { data: members = [] } = useMembers()
   const { data, isLoading } = useQuery({ queryKey: qk.trash, queryFn: () => repo.trash() })
 
   const restore = async (id: string) => {
@@ -45,7 +48,9 @@ export default function Trash() {
               <span className="exp-sub">انحذفت {formatRiyadh(new Date(e.deletedAt!), 'date')}</span>
             </span>
             <Money h={e.totalH} />
-            <button type="button" className="btn btn-ghost btn-small" onClick={() => restore(e.id)}>رجّعها</button>
+            {e.createdBy === meId
+              ? <button type="button" className="btn btn-ghost btn-small" onClick={() => restore(e.id)}>رجّعها</button>
+              : <span className="muted small">يرجّعها {members.find(m => m.id === e.createdBy)?.name ?? 'اللي أضافها'}</span>}
           </li>
         ))}
       </ul>

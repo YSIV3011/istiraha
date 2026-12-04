@@ -95,7 +95,8 @@ export default function ExpenseDetail() {
       await repo.deleteExpense(e.id)
       toast('انحذفت. تقدر ترجعها من المحذوفات خلال 30 يوم')
     } catch (err) {
-      toast((err as Error).message === 'not_found' ? 'أحد حذفها قبلك 🤷' : 'ما انحذفت، تأكد من النت', 'err')
+      const code = (err as Error).message
+      toast(code === 'not_found' ? 'أحد حذفها قبلك 🤷' : code === 'forbidden' ? 'بس اللي أضافها يقدر يحذفها' : 'ما انحذفت، تأكد من النت', 'err')
     } finally {
       setBusy(false)
     }
@@ -160,11 +161,13 @@ export default function ExpenseDetail() {
             <button type="button" className="btn btn-ghost" onClick={() => setConfirming(false)}>لا، خلها</button>
           </div>
         </div>
-      ) : (
+      ) : e.createdBy === meId ? (
         <div className="detail-actions">
           <button type="button" className="btn btn-ghost" onClick={() => openExpenseForm({ ...e })}>عدّل</button>
           <button type="button" className="btn btn-ghost btn-danger-ghost" onClick={() => setConfirming(true)}>احذف</button>
         </div>
+      ) : (
+        <p className="muted small owner-only">بس {nameOf(e.createdBy)} يقدر يعدّلها أو يحذفها، لأنه هو اللي أضافها. فيها غلط؟ كلّمه.</p>
       )}
 
       <section className="detail-card" aria-labelledby="history-h">

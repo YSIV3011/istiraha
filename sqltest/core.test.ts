@@ -96,6 +96,22 @@ it('save, edit, delete, restore, with activity log', async () => {
   expect(log.sort()).toEqual(['create', 'delete', 'restore', 'update'])
 })
 
+it('only the member who added an expense can edit, delete or restore it', async () => {
+  await join(t.newUid(), 0)
+  const id = await t.rpc<string>('save_expense', [JSON.stringify(expense())])
+  await join(t.newUid(), 1) // in the split, but didn't add it
+  await expect(t.rpc('save_expense', [JSON.stringify(expense({ id, title: 'تغيير' }))])).rejects.toThrow('forbidden')
+  await expect(t.rpc('delete_expense', [id])).rejects.toThrow('forbidden')
+  const mine = await t.rpc<string>('save_expense', [JSON.stringify(expense({ title: 'حقي' }))])
+  await t.rpc('delete_expense', [mine])
+  await join(t.newUid(), 0)
+  await expect(t.rpc('restore_expense', [mine])).rejects.toThrow('forbidden')
+  await t.rpc('delete_expense', [id])
+  await t.rpc('restore_expense', [id])
+  const row = (await t.db.query<{ title: string; deleted_at: string | null }>(`select title, deleted_at from public.expenses where id = $1`, [id])).rows[0]
+  expect(row).toEqual({ title: 'شاورما', deleted_at: null })
+})
+
 it('restore is refused after 30 days', async () => {
   await join(t.newUid(), 0)
   const id = await t.rpc<string>('save_expense', [JSON.stringify(expense())])

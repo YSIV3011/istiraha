@@ -200,6 +200,7 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
       const at = now().toISOString()
       const existing = d.id ? findExpense(d.id) : undefined
       if (d.id && (!existing || existing.deletedAt)) throw new Error('not_found')
+      if (existing && existing.createdBy !== me) throw new Error('forbidden')
       const vote = fields.voteId ? state.votes.find(v => v.id === fields.voteId) : undefined
       if (fields.voteId && (!vote || statusOf(vote, now()) !== 'approved')) throw new Error('bad_vote')
       if (vote && vote.expenseId && vote.expenseId !== d.id) throw new Error('vote_used')
@@ -226,9 +227,10 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
     },
 
     async deleteExpense(id) {
-      requireMe()
+      const me = requireMe()
       const e = findExpense(id)
       if (!e || e.deletedAt) throw new Error('not_found')
+      if (e.createdBy !== me) throw new Error('forbidden')
       const before = clone(e)
       e.deletedAt = now().toISOString()
       log('expense', id, 'delete', before, clone(e))
@@ -236,9 +238,10 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
     },
 
     async restoreExpense(id) {
-      requireMe()
+      const me = requireMe()
       const e = findExpense(id)
       if (!e || !e.deletedAt) throw new Error('not_found')
+      if (e.createdBy !== me) throw new Error('forbidden')
       if (Date.parse(e.deletedAt) < now().getTime() - RESTORE_DAYS * 86_400_000) throw new Error('too_old')
       e.deletedAt = null
       e.updatedAt = now().toISOString()
