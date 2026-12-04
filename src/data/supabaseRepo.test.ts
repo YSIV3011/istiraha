@@ -1,4 +1,4 @@
-import { toActivity, toExpense, toOrder, toVote, type ExpenseRow } from './supabaseRepo'
+import { toActivity, toExpense, toIdea, toNight, toOrder, toPlace, toVote, type ExpenseRow } from './supabaseRepo'
 
 const base: ExpenseRow = {
   id: 'e1', title: 'فحم', total_h: 3000, category: 'supplies', payer_id: 'a', spent_at: '2026-12-03T19:00:00Z', split_method: 'equal',
@@ -61,4 +61,17 @@ it('toOrder keeps items in the order they were added, with numeric prices', () =
       { id: 'i2', name: 'شاورما', qty: 1, priceH: 2000, memberIds: ['b'], addedBy: 'b' },
     ],
   })
+})
+
+it('plan rows map to the app shapes: RSVPs by kind, vote lists, ratings and numeric costs', () => {
+  const rsvps = [
+    { kind: 'night' as const, ref_id: 'n1', member_id: 'a', answer: 'in' as const },
+    { kind: 'outing' as const, ref_id: 'n1', member_id: 'b', answer: 'out' as const },
+  ]
+  expect(toNight({ id: 'n1', starts_at: '2026-12-04T21:00:00+03:00', food: 'كبسة', order_id: null, watch_item_id: null, notes: '', created_by: 'a' }, rsvps))
+    .toMatchObject({ startsAt: '2026-12-04T18:00:00.000Z', rsvps: [{ memberId: 'a', answer: 'in' }] })
+  expect(toIdea({ id: 'i', title: 'بولينج', place_url: null, rough_cost_h: '6000' as unknown as number, created_by: 'a', created_at: 'x', outing_id: null, idea_votes: [{ member_id: 'b' }] }))
+    .toMatchObject({ roughCostH: 6000, votes: ['b'] })
+  expect(toPlace({ id: 'p', name: 'كافيه', kind: 'cafe', maps_url: null, note: '', visited_at: null, created_by: 'a', created_at: 'x', place_ratings: [{ member_id: 'a', stars: 4, review: 'حلو' }] }).ratings)
+    .toEqual([{ memberId: 'a', stars: 4, review: 'حلو' }])
 })

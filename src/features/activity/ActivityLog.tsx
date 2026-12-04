@@ -47,6 +47,16 @@ export default function ActivityLog() {
       const what = en.action === 'create' ? (mine ? 'فتحت' : 'فتح') + ' طلب جماعي من' : (mine ? 'سكّرت' : 'سكّر') + ' طلب'
       return { text: `${name(en.actorId)} ${what} «${o.place}»`, amountH: null, to: `/orders/${en.entityId}` }
     }
+    if ((en.entity === 'night' || en.entity === 'outing' || en.entity === 'idea' || en.entity === 'place') && snap) {
+      const p = snap as unknown as { title?: string; name?: string; food?: string; visitedAt?: string | null }
+      const mine = en.actorId === meId
+      const what = en.entity === 'night' ? `جلسة${p.food ? ` «${p.food}»` : ''}`
+        : en.entity === 'outing' ? `طلعة «${p.title}»`
+        : en.entity === 'idea' ? `فكرة طلعة «${p.title}»`
+        : en.action === 'update' && p.visitedAt ? `إنكم جربتوا «${p.name}»` : `مكان «${p.name}» للقائمة`
+      const did = en.entity === 'place' && en.action === 'update' && p.visitedAt ? (mine ? 'سجّلت' : 'سجّل') : verb
+      return { text: `${name(en.actorId)} ${did} ${what}`, amountH: null, to: '/plans' }
+    }
     if (en.entity === 'stock' && snap) {
       const s = snap as StockItem
       const level = en.action === 'update' ? `: ${LEVEL_LABEL[s.level]}` : ''

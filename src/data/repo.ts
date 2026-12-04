@@ -1,4 +1,4 @@
-import type { ActivityEntry, AiReceipt, Attendance, AttendanceStatus, ClaimResult, Expense, ExpenseDraft, GroupOrder, JoinMember, Member, NewOrderItem, NotifyKind, StockItem, StockLevel, TableName, Transfer, Vote } from './types'
+import type { ActivityEntry, AiReceipt, Idea, IdeaDraft, Night, NightDraft, Outing, OutingDraft, Place, PlaceDraft, RsvpAnswer, RsvpKind, Attendance, AttendanceStatus, ClaimResult, Expense, ExpenseDraft, GroupOrder, JoinMember, Member, NewOrderItem, NotifyKind, StockItem, StockLevel, TableName, Transfer, Vote } from './types'
 
 export interface AuthRepo {
   groupStatus(): Promise<'empty' | 'ready'>
@@ -88,6 +88,35 @@ export interface OrdersRepo {
   closeOrder(orderId: string, d: ExpenseDraft): Promise<string>
 }
 
+export interface PlansRepo {
+  /** Every night-in, earliest first, each with its RSVPs. */
+  nights(): Promise<Night[]>
+  /** Creates (no id) or updates. Throws 'bad_time' | 'bad_text'. Moving the time re-arms the reminders. Returns the id. */
+  saveNight(d: NightDraft): Promise<string>
+  /** Every outing, earliest first, each with its RSVPs. */
+  outings(): Promise<Outing[]>
+  /** Creates (no id) or updates. Throws 'bad_title' | 'bad_time' | 'bad_text'. Returns the id. */
+  saveOuting(d: OutingDraft): Promise<string>
+  /** My answer; answering again replaces it. Throws 'not_found'. */
+  rsvp(kind: RsvpKind, refId: string, answer: RsvpAnswer): Promise<void>
+  /** Every idea, oldest first, with who upvoted it. */
+  ideas(): Promise<Idea[]>
+  /** Throws 'bad_title' | 'bad_cost'. Returns the id. */
+  addIdea(d: IdeaDraft): Promise<string>
+  /** Adds my upvote, or takes it back. Throws 'promoted' once it became an outing. */
+  toggleIdeaVote(id: string): Promise<void>
+  /** One transaction: a new outing from the idea, linked both ways. Throws 'promoted' | 'bad_time'. Returns the outing id. */
+  promoteIdea(id: string, startsAt: string): Promise<string>
+  /** Every place, oldest first, with its ratings. */
+  places(): Promise<Place[]>
+  /** Creates (no id) or updates. Throws 'bad_name' | 'bad_kind' | 'bad_text'. Returns the id. */
+  savePlace(d: PlaceDraft): Promise<string>
+  /** Moves it to "جربناها". */
+  markVisited(id: string): Promise<void>
+  /** My 1–5 stars and one line; again replaces it. Throws 'not_visited' | 'bad_stars'. */
+  ratePlace(id: string, stars: number, review: string): Promise<void>
+}
+
 export interface PushRepo {
   /** The VAPID public key to subscribe with; null until push is set up on the server. */
   pushPublicKey(): Promise<string | null>
@@ -103,4 +132,4 @@ export interface CoreRepo {
   notify(kind: NotifyKind, id: string): Promise<void>
 }
 
-export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, TransfersRepo, StockRepo, VotesRepo, OrdersRepo, PushRepo, CoreRepo {}
+export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, TransfersRepo, StockRepo, VotesRepo, OrdersRepo, PlansRepo, PushRepo, CoreRepo {}

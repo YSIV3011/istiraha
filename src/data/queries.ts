@@ -14,6 +14,10 @@ export const qk = {
   votes: ['votes'] as const,
   prefs: ['prefs'] as const,
   orders: ['orders'] as const,
+  nights: ['plans', 'nights'] as const,
+  outings: ['plans', 'outings'] as const,
+  ideas: ['plans', 'ideas'] as const,
+  places: ['plans', 'places'] as const,
 }
 
 /** Which cached queries go stale when a table changes (realtime). Tables not listed invalidate [table]. */
@@ -31,4 +35,11 @@ export const TABLE_KEYS: Record<string, QueryKey[]> = {
   notification_prefs: [qk.prefs],
   group_orders: [qk.orders],
   order_items: [qk.orders],
+  nights: [qk.nights],
+  outings: [qk.outings],
+  rsvps: [qk.nights, qk.outings],
+  ideas: [qk.ideas],
+  idea_votes: [qk.ideas],
+  places: [qk.places],
+  place_ratings: [qk.places],
 }

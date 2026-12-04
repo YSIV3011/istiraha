@@ -3,7 +3,7 @@ import type { Repo } from './repo'
 import { RESTORE_DAYS } from '../lib/rules'
 import { NOTIFY_KINDS } from './types'
 import { normalizeAiReceipt } from '../../supabase/functions/_shared/receiptSchema'
-import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, GroupOrder, JoinMember, Member, NotifyKind, StockItem, StockLevel, Transfer, Vote } from './types'
+import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, GroupOrder, Idea, JoinMember, Night, Outing, Place, PlaceKind, Rsvp, RsvpAnswer, Member, NotifyKind, StockItem, StockLevel, Transfer, Vote } from './types'
 
 /** Supabase-backed Repo. Every write is an RPC; reads go through row-level security. */
 
@@ -85,6 +85,40 @@ export const toOrder = (r: OrderRow): GroupOrder => ({
     .map(i => ({ id: i.id, name: i.name, qty: i.qty, priceH: Number(i.price_h), memberIds: i.member_ids, addedBy: i.added_by })),
 })
 
+type RsvpRow = { kind: 'night' | 'outing'; ref_id: string; member_id: string; answer: RsvpAnswer }
+const rsvpsFor = (rows: RsvpRow[], kind: RsvpRow['kind'], id: string): Rsvp[] =>
+  rows.filter(r => r.kind === kind && r.ref_id === id).map(r => ({ memberId: r.member_id, answer: r.answer }))
+
+type NightRow = { id: string; starts_at: string; food: string; order_id: string | null; watch_item_id: string | null; notes: string; created_by: string }
+export const toNight = (r: NightRow, rsvps: RsvpRow[] = []): Night => ({
+  id: r.id, startsAt: new Date(r.starts_at).toISOString(), food: r.food ?? '', orderId: r.order_id, watchItemId: r.watch_item_id,
+  notes: r.notes ?? '', createdBy: r.created_by, rsvps: rsvpsFor(rsvps, 'night', r.id),
+})
+
+type OutingRow = { id: string; title: string; place_url: string | null; starts_at: string; notes: string; idea_id: string | null; created_by: string }
+export const toOuting = (r: OutingRow, rsvps: RsvpRow[] = []): Outing => ({
+  id: r.id, title: r.title, placeUrl: r.place_url, startsAt: new Date(r.starts_at).toISOString(), notes: r.notes ?? '', ideaId: r.idea_id,
+  createdBy: r.created_by, rsvps: rsvpsFor(rsvps, 'outing', r.id),
+})
+
+type IdeaRow = {
+  id: string; title: string; place_url: string | null; rough_cost_h: number | null; created_by: string; created_at: string; outing_id: string | null
+  idea_votes?: { member_id: string }[]
+}
+export const toIdea = (r: IdeaRow): Idea => ({
+  id: r.id, title: r.title, placeUrl: r.place_url, roughCostH: r.rough_cost_h === null ? null : Number(r.rough_cost_h), createdBy: r.created_by,
+  createdAt: r.created_at, outingId: r.outing_id, votes: (r.idea_votes ?? []).map(v => v.member_id),
+})
+
+type PlaceRow = {
+  id: string; name: string; kind: PlaceKind; maps_url: string | null; note: string; visited_at: string | null; created_by: string; created_at: string
+  place_ratings?: { member_id: string; stars: number; review: string }[]
+}
+export const toPlace = (r: PlaceRow): Place => ({
+  id: r.id, name: r.name, kind: r.kind, mapsUrl: r.maps_url, note: r.note ?? '', visitedAt: r.visited_at, createdBy: r.created_by, createdAt: r.created_at,
+  ratings: (r.place_ratings ?? []).map(x => ({ memberId: x.member_id, stars: x.stars, review: x.review ?? '' })),
+})
+
 type ActivityRow = { id: string; at: string; actor_id: string | null; entity: string; entity_id: string; action: ActivityEntry['action']; before: unknown; after: unknown }
 const snapshot = (entity: string, x: unknown) => {
   if (!x) return null
@@ -93,6 +127,10 @@ const snapshot = (entity: string, x: unknown) => {
   if (entity === 'stock') return toStockItem(x as StockRow)
   if (entity === 'vote') return toVote(x as VoteRow)
   if (entity === 'order') return toOrder(x as OrderRow)
+  if (entity === 'night') return toNight(x as NightRow)
+  if (entity === 'outing') return toOuting(x as OutingRow)
+  if (entity === 'idea') return toIdea(x as IdeaRow)
+  if (entity === 'place') return toPlace(x as PlaceRow)
   return x
 }
 export function toActivity(r: ActivityRow): ActivityEntry {
@@ -270,6 +308,49 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
     addOrderItem: async (orderId, i) => { await rpc('add_order_item', { p_order: orderId, p: i }) },
     removeOrderItem: async id => { await rpc('remove_order_item', { p_id: id }) },
     closeOrder: (orderId, d) => rpc<string>('close_order', { p_order: orderId, p_expense: { ...d, id: '' } }),
+    async nights() {
+      await ensureSession()
+      const [n, r] = await Promise.all([
+        sb.from('nights').select('*').order('starts_at'),
+        sb.from('rsvps').select('kind, ref_id, member_id, answer').eq('kind', 'night'),
+      ])
+      if (n.error || r.error) throw rpcError(n.error ?? r.error)
+      return (n.data as NightRow[]).map(x => toNight(x, r.data as RsvpRow[]))
+    },
+    saveNight: d => rpc<string>('save_night', { p: { ...d, id: d.id ?? '' } }),
+
+    async outings() {
+      await ensureSession()
+      const [o, r] = await Promise.all([
+        sb.from('outings').select('*').order('starts_at'),
+        sb.from('rsvps').select('kind, ref_id, member_id, answer').eq('kind', 'outing'),
+      ])
+      if (o.error || r.error) throw rpcError(o.error ?? r.error)
+      return (o.data as OutingRow[]).map(x => toOuting(x, r.data as RsvpRow[]))
+    },
+    saveOuting: d => rpc<string>('save_outing', { p: { ...d, id: d.id ?? '' } }),
+    rsvp: async (kind, refId, answer) => { await rpc('set_rsvp', { p_kind: kind, p_ref: refId, p_answer: answer }) },
+
+    async ideas() {
+      await ensureSession()
+      const { data, error } = await sb.from('ideas').select('*, idea_votes(member_id)').order('created_at')
+      if (error) throw rpcError(error)
+      return (data as IdeaRow[]).map(toIdea)
+    },
+    addIdea: d => rpc<string>('add_idea', { p: d }),
+    toggleIdeaVote: async id => { await rpc('toggle_idea_vote', { p_idea: id }) },
+    promoteIdea: (id, startsAt) => rpc<string>('promote_idea', { p_idea: id, p_starts_at: startsAt }),
+
+    async places() {
+      await ensureSession()
+      const { data, error } = await sb.from('places').select('*, place_ratings(member_id, stars, review)').order('created_at')
+      if (error) throw rpcError(error)
+      return (data as PlaceRow[]).map(toPlace)
+    },
+    savePlace: d => rpc<string>('save_place', { p: { ...d, id: d.id ?? '' } }),
+    markVisited: async id => { await rpc('mark_visited', { p_place: id }) },
+    ratePlace: async (id, stars, review) => { await rpc('rate_place', { p_place: id, p_stars: stars, p_review: review }) },
+
     castBallot: async (voteId, choice) => { await rpc('cast_ballot', { p_vote: voteId, p_choice: choice }) },
 
     async history(entityId) {

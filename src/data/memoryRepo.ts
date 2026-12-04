@@ -3,7 +3,8 @@ import { RESTORE_DAYS } from '../lib/rules'
 import { SEED_STOCK } from '../lib/stock'
 import { statusOf, VOTE_DAYS } from '../lib/votes'
 import { expenseItems, itemsKey, orderTitle, PLACE_MAX, validItem } from '../lib/orders'
-import type { AiReceipt, ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, GroupOrder, Member, NotifyKind, StockItem, TableName, Transfer, Vote } from './types'
+import { cleanUrl, FOOD_MAX, NOTES_MAX, PLACE_KINDS, PLACE_NAME_MAX, REVIEW_MAX, TITLE_MAX } from '../lib/plans'
+import type { AiReceipt, ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, GroupOrder, Idea, Member, Night, NotifyKind, Outing, Place, StockItem, TableName, Transfer, Vote } from './types'
 import { NOTIFY_KINDS } from './types'
 
 /** In-memory Repo: same rules as the database. Used by tests, e2e and demo mode (VITE_DATA=memory). */
@@ -31,6 +32,10 @@ export type MemoryState = {
   stock: (StockItem & { deletedAt: string | null })[]
   votes: Vote[]
   orders: GroupOrder[]
+  nights: (Night & { remindedEve: boolean; reminded2h: boolean })[]
+  outings: (Outing & { remindedEve: boolean; reminded2h: boolean })[]
+  ideas: Idea[]
+  places: Place[]
   receipts: Record<string, Blob>
   /** What the fake AI answers (tests set it). */
   aiResult: AiReceipt | 'quota' | 'failed'
@@ -49,7 +54,7 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
   const now = opts.now ?? (() => new Date())
   const listeners = new Set<(t: TableName) => void>()
   const state: MemoryState = { setupDone: false, inviteCode: '', members: [], meId: null, attendance: [], expenses: [], activity: [], transfers: [],
-    votes: [], orders: [], receipts: {}, aiResult: 'failed', pushPublicKey: null, pushSubscriptions: [], prefs: {},
+    votes: [], orders: [], nights: [], outings: [], ideas: [], places: [], receipts: {}, aiResult: 'failed', pushPublicKey: null, pushSubscriptions: [], prefs: {},
     stock: SEED_STOCK.map((s, i) => ({ id: newId(), ...s, level: 'ok' as const, sort: i, updatedBy: null, updatedAt: now().toISOString(), deletedAt: null })) }
   const notified: { kind: NotifyKind; id: string }[] = []
   const emit = (table: TableName) => listeners.forEach(l => l(table))
@@ -81,6 +86,18 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
     const s = state.stock.find(x => x.id === id && !x.deletedAt)
     if (!s) throw new Error('not_found')
     return s
+  }
+  const byStart = (a: { startsAt: string }, b: { startsAt: string }) => Date.parse(a.startsAt) - Date.parse(b.startsAt)
+  const stripReminders = <T extends { remindedEve: boolean; reminded2h: boolean }>({ remindedEve: _e, reminded2h: _h, ...rest }: T) => rest
+  const checkTime = (iso: string) => {
+    const t = Date.parse(iso)
+    if (!iso || Number.isNaN(t)) throw new Error('bad_time')
+    return new Date(t).toISOString()
+  }
+  const checkText = (v: string | null | undefined, max: number) => {
+    const t = (v ?? '').trim()
+    if (t.length > max) throw new Error('bad_text')
+    return t
   }
   const byNewest = (a: ActivityEntry, b: ActivityEntry) => (a.at < b.at ? 1 : a.at > b.at ? -1 : state.activity.indexOf(b) - state.activity.indexOf(a))
 
@@ -365,6 +382,159 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
       log('order', o.id, 'update', before, clone(o))
       emit('group_orders')
       return id
+    },
+
+    async nights() {
+      return clone([...state.nights].sort(byStart).map(stripReminders))
+    },
+
+    async saveNight(d) {
+      const me = requireMe()
+      const startsAt = checkTime(d.startsAt)
+      const food = checkText(d.food, FOOD_MAX)
+      const notes = checkText(d.notes, NOTES_MAX)
+      const orderId = d.orderId && state.orders.some(o => o.id === d.orderId) ? d.orderId : null
+      if (d.id) {
+        const n = state.nights.find(x => x.id === d.id)
+        if (!n) throw new Error('not_found')
+        const before = clone(stripReminders(n))
+        if (n.startsAt !== startsAt) Object.assign(n, { remindedEve: false, reminded2h: false })
+        Object.assign(n, { startsAt, food, orderId, watchItemId: d.watchItemId ?? null, notes })
+        log('night', n.id, 'update', before, clone(stripReminders(n)))
+        emit('nights')
+        return n.id
+      }
+      const n = { id: newId(), startsAt, food, orderId, watchItemId: d.watchItemId ?? null, notes, createdBy: me, rsvps: [], remindedEve: false, reminded2h: false }
+      state.nights.push(n)
+      log('night', n.id, 'create', null, clone(stripReminders(n)))
+      emit('nights')
+      return n.id
+    },
+
+    async outings() {
+      return clone([...state.outings].sort(byStart).map(stripReminders))
+    },
+
+    async saveOuting(d) {
+      const me = requireMe()
+      const title = d.title.trim()
+      if (title.length < 1 || title.length > TITLE_MAX) throw new Error('bad_title')
+      const startsAt = checkTime(d.startsAt)
+      const notes = checkText(d.notes, NOTES_MAX)
+      const placeUrl = cleanUrl(d.placeUrl)
+      if (d.id) {
+        const o = state.outings.find(x => x.id === d.id)
+        if (!o) throw new Error('not_found')
+        const before = clone(stripReminders(o))
+        if (o.startsAt !== startsAt) Object.assign(o, { remindedEve: false, reminded2h: false })
+        Object.assign(o, { title, placeUrl, startsAt, notes })
+        log('outing', o.id, 'update', before, clone(stripReminders(o)))
+        emit('outings')
+        return o.id
+      }
+      const o = { id: newId(), title, placeUrl, startsAt, notes, ideaId: null, createdBy: me, rsvps: [], remindedEve: false, reminded2h: false }
+      state.outings.push(o)
+      log('outing', o.id, 'create', null, clone(stripReminders(o)))
+      emit('outings')
+      return o.id
+    },
+
+    async rsvp(kind, refId, answer) {
+      const me = requireMe()
+      if (!['in', 'out', 'maybe'].includes(answer)) throw new Error('bad_answer')
+      const target = kind === 'night' ? state.nights.find(x => x.id === refId) : kind === 'outing' ? state.outings.find(x => x.id === refId) : undefined
+      if (!target) throw new Error('not_found')
+      const r = target.rsvps.find(x => x.memberId === me)
+      if (r) r.answer = answer
+      else target.rsvps.push({ memberId: me, answer })
+      emit('rsvps')
+    },
+
+    async ideas() {
+      return clone(state.ideas)
+    },
+
+    async addIdea(d) {
+      const me = requireMe()
+      const title = d.title.trim()
+      if (title.length < 1 || title.length > TITLE_MAX) throw new Error('bad_title')
+      if (d.roughCostH !== null && !(Number.isInteger(d.roughCostH) && d.roughCostH >= 0)) throw new Error('bad_cost')
+      const idea: Idea = { id: newId(), title, placeUrl: cleanUrl(d.placeUrl), roughCostH: d.roughCostH, createdBy: me, createdAt: now().toISOString(), outingId: null, votes: [] }
+      state.ideas.push(idea)
+      log('idea', idea.id, 'create', null, clone(idea))
+      emit('ideas')
+      return idea.id
+    },
+
+    async toggleIdeaVote(id) {
+      const me = requireMe()
+      const idea = state.ideas.find(x => x.id === id)
+      if (!idea) throw new Error('not_found')
+      if (idea.outingId) throw new Error('promoted')
+      idea.votes = idea.votes.includes(me) ? idea.votes.filter(m => m !== me) : [...idea.votes, me]
+      emit('idea_votes')
+    },
+
+    async promoteIdea(id, startsAt) {
+      const me = requireMe()
+      const idea = state.ideas.find(x => x.id === id)
+      if (!idea) throw new Error('not_found')
+      if (idea.outingId) throw new Error('promoted')
+      const at = checkTime(startsAt)
+      const o = { id: newId(), title: idea.title, placeUrl: idea.placeUrl, startsAt: at, notes: '', ideaId: idea.id, createdBy: me, rsvps: [], remindedEve: false, reminded2h: false }
+      state.outings.push(o)
+      idea.outingId = o.id
+      log('outing', o.id, 'create', null, clone(stripReminders(o)))
+      emit('outings')
+      emit('ideas')
+      return o.id
+    },
+
+    async places() {
+      return clone(state.places)
+    },
+
+    async savePlace(d) {
+      const me = requireMe()
+      const name = d.name.trim()
+      if (name.length < 1 || name.length > PLACE_NAME_MAX) throw new Error('bad_name')
+      if (!PLACE_KINDS.includes(d.kind)) throw new Error('bad_kind')
+      const note = checkText(d.note, NOTES_MAX)
+      const mapsUrl = cleanUrl(d.mapsUrl)
+      if (d.id) {
+        const p = state.places.find(x => x.id === d.id)
+        if (!p) throw new Error('not_found')
+        Object.assign(p, { name, kind: d.kind, mapsUrl, note })
+        emit('places')
+        return p.id
+      }
+      const p: Place = { id: newId(), name, kind: d.kind, mapsUrl, note, visitedAt: null, createdBy: me, createdAt: now().toISOString(), ratings: [] }
+      state.places.push(p)
+      log('place', p.id, 'create', null, clone(p))
+      emit('places')
+      return p.id
+    },
+
+    async markVisited(id) {
+      requireMe()
+      const p = state.places.find(x => x.id === id)
+      if (!p) throw new Error('not_found')
+      if (!p.visitedAt) {
+        p.visitedAt = now().toISOString()
+        log('place', p.id, 'update', null, clone(p))
+        emit('places')
+      }
+    },
+
+    async ratePlace(id, stars, review) {
+      const me = requireMe()
+      const p = state.places.find(x => x.id === id)
+      if (!p) throw new Error('not_found')
+      if (!p.visitedAt) throw new Error('not_visited')
+      if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw new Error('bad_stars')
+      const line = checkText(review, REVIEW_MAX)
+      p.ratings = [...p.ratings.filter(r => r.memberId !== me), { memberId: me, stars, review: line }]
+      emit('place_ratings')
     },
 
     async createVote(d) {

@@ -13,6 +13,8 @@ import { computeShares } from '../../lib/split'
 import { statusOf } from '../../lib/votes'
 import { useVotes } from '../votes/useVotes'
 import { useTonight } from '../attendance/useTonight'
+import { useOutings } from '../plans/usePlans'
+import { outingParticipants } from '../../lib/plans'
 import ReceiptButton, { type ReceiptScan } from '../receipt/ReceiptButton'
 import AiItemsEditor from '../receipt/AiItemsEditor'
 import { zatcaDate } from '../../lib/zatca'
@@ -35,6 +37,7 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
   const { data: members = [] } = useMembers()
   const { meId } = useMe()
   const { attendance } = useTonight()
+  const { data: outings = [] } = useOutings()
   const { data: votes = [] } = useVotes()
   const order = members.map(m => m.id)
   const editing = !!prefill.id
@@ -61,7 +64,8 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
   const totalH = parseSAR(amount)
   const amountBad = amount.trim() !== '' && totalH === null
   const payer = payerId ?? meId ?? order[0]
-  const chosen = picked ?? defaultParticipants(attendance, order)
+  const outingIn = category === 'outing' ? outingParticipants(outings, new Date(), order) : null
+  const chosen = picked ?? outingIn ?? defaultParticipants(attendance, order)
   const participants = forApartment ? order : order.filter(id => chosen.includes(id))
   const customH = (id: string) => (custom[id]?.trim() ? parseSAR(custom[id]) : 0)
   const customBad = method === 'custom' && participants.some(id => customH(id) === null)

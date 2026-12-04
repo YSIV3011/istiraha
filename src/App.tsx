@@ -24,10 +24,8 @@ import OrdersScreen from './features/orders/OrdersScreen'
 import OrderScreen from './features/orders/OrderScreen'
 import './features/orders/OrdersSlot'
 import { ToastProvider } from './components/Toast'
-
-function Placeholder({ title }: { title: string }) {
-  return <main className="screen"><h1>{title}</h1></main>
-}
+import PlansScreen from './features/plans/PlansScreen'
+import './features/plans/PlanSlot'
 
 function ShellFab() {
   const { openExpenseForm } = useExpenseForm()
@@ -49,7 +47,7 @@ export function Shell() {
           <Route path="/votes" element={<VotesScreen />} />
           <Route path="/orders" element={<OrdersScreen />} />
           <Route path="/orders/:id" element={<OrderScreen />} />
-          <Route path="/plans" element={<Placeholder title="الطلعات" />} />
+          <Route path="/plans" element={<PlansScreen />} />
           <Route path="/more" element={<MoreMenu />} />
           <Route path="/more/settings" element={<Settings />} />
           <Route path="/more/activity" element={<ActivityLog />} />
