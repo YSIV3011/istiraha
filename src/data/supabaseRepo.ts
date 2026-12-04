@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Repo } from './repo'
 import { RESTORE_DAYS } from '../lib/rules'
 import { NOTIFY_KINDS } from './types'
-import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, JoinMember, Member, NotifyKind, StockItem, StockLevel, Transfer, Vote } from './types'
+import type { ActivityEntry, Attendance, AttendanceStatus, Category, ClaimResult, Expense, ExpenseItem, GroupOrder, JoinMember, Member, NotifyKind, StockItem, StockLevel, Transfer, Vote } from './types'
 
 /** Supabase-backed Repo. Every write is an RPC; reads go through row-level security. */
 
@@ -72,6 +72,18 @@ export const toVote = (r: VoteRow): Vote => ({
   ballots: (r.vote_ballots ?? []).map(b => ({ memberId: b.member_id, choice: b.choice })),
 })
 
+type OrderItemRow = { id: string; name: string; qty: number; price_h: number; member_ids: string[]; added_by: string; created_at: string }
+type OrderRow = {
+  id: string; place: string; started_by: string; status: 'open' | 'closed'; expense_id: string | null; created_at: string
+  order_items?: OrderItemRow[]; items?: OrderItemRow[]
+}
+export const toOrder = (r: OrderRow): GroupOrder => ({
+  id: r.id, place: r.place, startedBy: r.started_by, status: r.status, expenseId: r.expense_id, createdAt: r.created_at,
+  items: [...(r.order_items ?? r.items ?? [])]
+    .sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : 1))
+    .map(i => ({ id: i.id, name: i.name, qty: i.qty, priceH: Number(i.price_h), memberIds: i.member_ids, addedBy: i.added_by })),
+})
+
 type ActivityRow = { id: string; at: string; actor_id: string | null; entity: string; entity_id: string; action: ActivityEntry['action']; before: unknown; after: unknown }
 const snapshot = (entity: string, x: unknown) => {
   if (!x) return null
@@ -79,6 +91,7 @@ const snapshot = (entity: string, x: unknown) => {
   if (entity === 'transfer') return toTransfer(x as TransferRow)
   if (entity === 'stock') return toStockItem(x as StockRow)
   if (entity === 'vote') return toVote(x as VoteRow)
+  if (entity === 'order') return toOrder(x as OrderRow)
   return x
 }
 export function toActivity(r: ActivityRow): ActivityEntry {
@@ -214,6 +227,18 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
     },
 
     createVote: d => rpc<string>('create_vote', { p: d }),
+
+    async orders() {
+      await ensureSession()
+      const { data, error } = await sb.from('group_orders').select('*, order_items(*)').order('created_at', { ascending: false })
+      if (error) throw rpcError(error)
+      return (data as OrderRow[]).map(toOrder)
+    },
+
+    startOrder: place => rpc<string>('start_order', { p_place: place }),
+    addOrderItem: async (orderId, i) => { await rpc('add_order_item', { p_order: orderId, p: i }) },
+    removeOrderItem: async id => { await rpc('remove_order_item', { p_id: id }) },
+    closeOrder: (orderId, d) => rpc<string>('close_order', { p_order: orderId, p_expense: { ...d, id: '' } }),
     castBallot: async (voteId, choice) => { await rpc('cast_ballot', { p_vote: voteId, p_choice: choice }) },
 
     async history(entityId) {

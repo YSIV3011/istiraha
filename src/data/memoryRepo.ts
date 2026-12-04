@@ -2,7 +2,8 @@ import type { Repo } from './repo'
 import { RESTORE_DAYS } from '../lib/rules'
 import { SEED_STOCK } from '../lib/stock'
 import { statusOf, VOTE_DAYS } from '../lib/votes'
-import type { ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, Member, NotifyKind, StockItem, TableName, Transfer, Vote } from './types'
+import { expenseItems, itemsKey, orderTitle, PLACE_MAX, validItem } from '../lib/orders'
+import type { ActivityEntry, Attendance, ClaimResult, Expense, ExpenseDraft, GroupOrder, Member, NotifyKind, StockItem, TableName, Transfer, Vote } from './types'
 import { NOTIFY_KINDS } from './types'
 
 /** In-memory Repo: same rules as the database. Used by tests, e2e and demo mode (VITE_DATA=memory). */
@@ -29,6 +30,7 @@ export type MemoryState = {
   transfers: Transfer[]
   stock: (StockItem & { deletedAt: string | null })[]
   votes: Vote[]
+  orders: GroupOrder[]
   pushPublicKey: string | null
   pushSubscriptions: { memberId: string; sub: PushSubscriptionJSON }[]
   prefs: Record<string, Partial<Record<NotifyKind, boolean>>>
@@ -44,7 +46,7 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
   const now = opts.now ?? (() => new Date())
   const listeners = new Set<(t: TableName) => void>()
   const state: MemoryState = { setupDone: false, inviteCode: '', members: [], meId: null, attendance: [], expenses: [], activity: [], transfers: [],
-    votes: [], pushPublicKey: null, pushSubscriptions: [], prefs: {},
+    votes: [], orders: [], pushPublicKey: null, pushSubscriptions: [], prefs: {},
     stock: SEED_STOCK.map((s, i) => ({ id: newId(), ...s, level: 'ok' as const, sort: i, updatedBy: null, updatedAt: now().toISOString(), deletedAt: null })) }
   const notified: { kind: NotifyKind; id: string }[] = []
   const emit = (table: TableName) => listeners.forEach(l => l(table))
@@ -289,6 +291,59 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
 
     async votes() {
       return clone([...state.votes].reverse())
+    },
+
+    async orders() {
+      return clone([...state.orders].reverse())
+    },
+
+    async startOrder(place) {
+      const me = requireMe()
+      const p = place.trim()
+      if (p.length < 1 || p.length > PLACE_MAX) throw new Error('bad_place')
+      const o: GroupOrder = { id: newId(), place: p, startedBy: me, status: 'open', expenseId: null, createdAt: now().toISOString(), items: [] }
+      state.orders.push(o)
+      log('order', o.id, 'create', null, clone(o))
+      emit('group_orders')
+      return o.id
+    },
+
+    async addOrderItem(orderId, i) {
+      const me = requireMe()
+      const o = state.orders.find(x => x.id === orderId)
+      if (!o) throw new Error('not_found')
+      if (o.status !== 'open') throw new Error('closed')
+      if (!validItem(i, state.members.map(m => m.id))) throw new Error('bad_item')
+      o.items.push({ id: newId(), name: i.name.trim(), qty: i.qty, priceH: i.priceH, memberIds: [...i.memberIds], addedBy: me })
+      emit('order_items')
+    },
+
+    async removeOrderItem(id) {
+      const me = requireMe()
+      const o = state.orders.find(x => x.items.some(i => i.id === id))
+      if (!o) throw new Error('not_found')
+      if (o.status !== 'open') throw new Error('closed')
+      const item = o.items.find(i => i.id === id)!
+      if (item.addedBy !== me && o.startedBy !== me) throw new Error('forbidden')
+      o.items = o.items.filter(i => i.id !== id)
+      emit('order_items')
+    },
+
+    async closeOrder(orderId, d) {
+      const me = requireMe()
+      const o = state.orders.find(x => x.id === orderId)
+      if (!o) throw new Error('not_found')
+      if (o.startedBy !== me) throw new Error('forbidden')
+      if (o.status !== 'open') throw new Error('closed')
+      if (o.items.length === 0) throw new Error('no_items')
+      const items = expenseItems(o)
+      if (itemsKey(d.items ?? []) !== itemsKey(items)) throw new Error('items_changed')
+      const before = clone(o)
+      const id = await repo.saveExpense({ ...d, id: undefined, title: d.title || orderTitle(o.place), source: 'order', splitMethod: 'items', items })
+      Object.assign(o, { status: 'closed', expenseId: id })
+      log('order', o.id, 'update', before, clone(o))
+      emit('group_orders')
+      return id
     },
 
     async createVote(d) {

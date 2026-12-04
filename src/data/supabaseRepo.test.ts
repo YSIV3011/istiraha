@@ -1,4 +1,4 @@
-import { toActivity, toExpense, toVote, type ExpenseRow } from './supabaseRepo'
+import { toActivity, toExpense, toOrder, toVote, type ExpenseRow } from './supabaseRepo'
 
 const base: ExpenseRow = {
   id: 'e1', title: 'فحم', total_h: 3000, category: 'supplies', payer_id: 'a', spent_at: '2026-12-03T19:00:00Z', split_method: 'equal',
@@ -43,5 +43,22 @@ describe('supabase row mapping', () => {
       id: 'v1', title: 'مكيف', estH: 120000, reason: 'الحر', link: null, requestedBy: 'a', createdAt: '2026-12-03T19:00:00Z',
       closesAt: '2026-12-10T19:00:00Z', expenseId: null, ballots: [{ memberId: 'a', choice: true }, { memberId: 'b', choice: false }],
     })
+  })
+})
+
+it('toOrder keeps items in the order they were added, with numeric prices', () => {
+  const o = toOrder({
+    id: 'o1', place: 'البيك', started_by: 'a', status: 'open', expense_id: null, created_at: '2026-12-03T19:00:00Z',
+    order_items: [
+      { id: 'i2', name: 'شاورما', qty: 1, price_h: '2000' as unknown as number, member_ids: ['b'], added_by: 'b', created_at: '2026-12-03T19:05:00Z' },
+      { id: 'i1', name: 'برجر', qty: 2, price_h: 2500, member_ids: ['a'], added_by: 'a', created_at: '2026-12-03T19:01:00Z' },
+    ],
+  })
+  expect(o).toEqual({
+    id: 'o1', place: 'البيك', startedBy: 'a', status: 'open', expenseId: null, createdAt: '2026-12-03T19:00:00Z',
+    items: [
+      { id: 'i1', name: 'برجر', qty: 2, priceH: 2500, memberIds: ['a'], addedBy: 'a' },
+      { id: 'i2', name: 'شاورما', qty: 1, priceH: 2000, memberIds: ['b'], addedBy: 'b' },
+    ],
   })
 })

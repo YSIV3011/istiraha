@@ -1,4 +1,4 @@
-import type { ActivityEntry, Attendance, AttendanceStatus, ClaimResult, Expense, ExpenseDraft, Transfer, JoinMember, Member, NotifyKind, StockItem, StockLevel, TableName, Vote } from './types'
+import type { ActivityEntry, Attendance, AttendanceStatus, ClaimResult, Expense, ExpenseDraft, GroupOrder, JoinMember, Member, NewOrderItem, NotifyKind, StockItem, StockLevel, TableName, Transfer, Vote } from './types'
 
 export interface AuthRepo {
   groupStatus(): Promise<'empty' | 'ready'>
@@ -70,6 +70,18 @@ export interface VotesRepo {
   castBallot(voteId: string, choice: boolean): Promise<void>
 }
 
+export interface OrdersRepo {
+  /** Newest first, each with its items in the order they were added. */
+  orders(): Promise<GroupOrder[]>
+  startOrder(place: string): Promise<string>
+  /** Throws closed when the order was closed meanwhile, bad_item for a bad name, price, quantity or members. */
+  addOrderItem(orderId: string, i: NewOrderItem): Promise<void>
+  /** The member who added it or who started the order. */
+  removeOrderItem(id: string): Promise<void>
+  /** Starter only (forbidden). Throws items_changed when d.items no longer match the order. Returns the expense id. */
+  closeOrder(orderId: string, d: ExpenseDraft): Promise<string>
+}
+
 export interface PushRepo {
   /** The VAPID public key to subscribe with; null until push is set up on the server. */
   pushPublicKey(): Promise<string | null>
@@ -85,4 +97,4 @@ export interface CoreRepo {
   notify(kind: NotifyKind, id: string): Promise<void>
 }
 
-export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, TransfersRepo, StockRepo, VotesRepo, PushRepo, CoreRepo {}
+export interface Repo extends AuthRepo, MembersRepo, AttendanceRepo, ExpensesRepo, TransfersRepo, StockRepo, VotesRepo, OrdersRepo, PushRepo, CoreRepo {}

@@ -41,6 +41,12 @@ export default function ActivityLog() {
       const who = name(en.actorId)
       return { text: `${who} ${en.actorId === meId ? 'طلبت' : 'طلب'} تصويت على «${v.title}»`, amountH: v.estH, to: '/votes' }
     }
+    if (en.entity === 'order' && snap) {
+      const o = snap as unknown as { place: string; status: string }
+      const mine = en.actorId === meId
+      const what = en.action === 'create' ? (mine ? 'فتحت' : 'فتح') + ' طلب جماعي من' : (mine ? 'سكّرت' : 'سكّر') + ' طلب'
+      return { text: `${name(en.actorId)} ${what} «${o.place}»`, amountH: null, to: `/orders/${en.entityId}` }
+    }
     if (en.entity === 'stock' && snap) {
       const s = snap as StockItem
       const level = en.action === 'update' ? `: ${LEVEL_LABEL[s.level]}` : ''
