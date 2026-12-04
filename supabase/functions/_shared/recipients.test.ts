@@ -52,6 +52,18 @@ describe('messageFor', () => {
     expect(messageFor({ kind: 'vote', id: 'v1', actor: 'الدكتور', title: 'مكيف', estH: 240000 }).url).toBe('#/votes')
   })
 
+  it('reminders, vote nudges and the report push', () => {
+    // 2026-12-10 21:30 Riyadh
+    expect(messageFor({ kind: 'reminder', id: 'n1', what: 'night', title: '', startsAt: '2026-12-10T18:30:00Z', slot: 'eve' }))
+      .toEqual({ title: 'استراحة', body: 'بكرة سهرة الاستراحة الساعة 9:30 م — جاي؟', url: '#/plans', tag: 'reminder-n1' })
+    expect(messageFor({ kind: 'reminder', id: 'o1', what: 'outing', title: 'بولينج', startsAt: '2026-12-10T09:00:00Z', slot: '2h' }).body)
+      .toBe('بعد ساعتين: بولينج الساعة 12:00 م 🕘')
+    expect(messageFor({ kind: 'vote_nudge', id: 'v1', title: 'مكيف' }))
+      .toEqual({ title: 'استراحة', body: 'باقي صوتك على مكيف — لا تخلّينا معلّقين', url: '#/votes', tag: 'vote-v1' })
+    expect(messageFor({ kind: 'report', month: '2026-11' }))
+      .toEqual({ title: 'استراحة', body: 'تقرير الفضايح نزل 🔥 شوف مين فاز', url: '#/more/report/2026-11', tag: 'report-2026-11' })
+  })
+
   it('formats halalas like the app', () => {
     expect(sar(123450)).toBe('1,234.50 ر.س')
     expect(sar(5)).toBe('0.05 ر.س')

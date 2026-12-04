@@ -33,3 +33,7 @@ verify_jwt = false
 
 [functions.scan-receipt]
 verify_jwt = false
+
+# The scheduler (GitHub Actions calls it every 30 minutes). Idempotent: it only sends what is due, once.
+[functions.tick]
+verify_jwt = false

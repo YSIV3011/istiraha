@@ -40,13 +40,30 @@ export type MessageInput =
   | { kind: 'vote'; id: string; actor: string; title: string; estH: number }
   | { kind: 'transfer'; id: string; actor: string; amountH: number }
   | { kind: 'stock_out'; id: string; item: string }
+  | { kind: 'reminder'; id: string; what: 'night' | 'outing'; title: string; startsAt: string; slot: 'eve' | '2h' }
+  | { kind: 'vote_nudge'; id: string; title: string }
+  | { kind: 'report'; month: string }
 
 export type PushMessage = { title: string; body: string; url: string; tag: string }
 
+/** "9:30 م" in Riyadh time (UTC+3, no daylight saving). */
+export function riyadhClock(iso: string): string {
+  const r = new Date(new Date(iso).getTime() + 3 * 3600_000)
+  const h = r.getUTCHours()
+  return `${h % 12 || 12}:${String(r.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'ص' : 'م'}`
+}
+
 /** Fixed copy. `url` is a hash route, resolved against the service worker's scope. */
 export function messageFor(m: MessageInput): PushMessage {
+  if (m.kind === 'report') return { title: 'استراحة', body: 'تقرير الفضايح نزل 🔥 شوف مين فاز', url: `#/more/report/${m.month}`, tag: `report-${m.month}` }
+  if (m.kind === 'vote_nudge') return { title: 'استراحة', body: `باقي صوتك على ${m.title} — لا تخلّينا معلّقين`, url: '#/votes', tag: `vote-${m.id}` }
   const base = { title: 'استراحة', tag: `${m.kind}-${m.id}` }
   switch (m.kind) {
+    case 'reminder': {
+      const name = m.what === 'night' ? 'سهرة الاستراحة' : m.title
+      const at = riyadhClock(m.startsAt)
+      return { ...base, body: m.slot === 'eve' ? `بكرة ${name} الساعة ${at} — جاي؟` : `بعد ساعتين: ${name} الساعة ${at} 🕘`, url: '#/plans' }
+    }
     case 'expense': return { ...base, body: `${m.actor} سجّل ${m.title} — عليك ${sar(m.shareH)}`, url: `#/expenses/${m.id}` }
     case 'vote': return { ...base, body: `${m.actor} يبي يشتري ${m.title} (${sar(m.estH)}) — صوّت`, url: '#/votes' }
     case 'transfer': return { ...base, body: `${m.actor} حوّل لك ${sar(m.amountH)}`, url: '#/balances' }
