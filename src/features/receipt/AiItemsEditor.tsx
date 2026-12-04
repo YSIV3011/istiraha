@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import Money from '../../components/Money'
 import { useToast } from '../../components/Toast'
@@ -61,13 +61,16 @@ export default function AiItemsEditor({ receipt, photo, participants, category, 
   }
   const canSave = !!split && split.totalH > 0 && !busy
 
+  const uploaded = useRef<string | null>(null)
   const save = async () => {
     if (!split || !canSave) return
     setBusy(true)
     setError(null)
     let receiptPath: string
     try {
-      receiptPath = await repo.uploadReceipt(photo)
+      // A retry after a failed save reuses the photo already uploaded instead of storing a second copy.
+      uploaded.current ??= await repo.uploadReceipt(photo)
+      receiptPath = uploaded.current
     } catch {
       setError('ما قدرنا نرفع صورة الفاتورة. تأكد من النت وجرّب مرة ثانية.')
       setBusy(false)

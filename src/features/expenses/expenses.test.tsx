@@ -136,6 +136,22 @@ describe('editing and deleting', () => {
     expect(within(still).getByLabelText('وش اشتريت؟')).toHaveValue('فحم وولاعة')
   })
 
+  it('switching an itemized expense to an equal split drops the old item breakdown', async () => {
+    const repo = demo()
+    const [a, b] = ids(repo)
+    const id = await repo.saveExpense(draft(repo, {
+      splitMethod: 'items', source: 'ai', totalH: 3000, shares: { [a]: 2000, [b]: 1000 },
+      items: [{ name: 'برجر', qty: 1, priceH: 2000, memberIds: [a] }, { name: 'بطاطس', qty: 1, priceH: 1000, memberIds: [b] }],
+    }))
+    renderWithRepo(<Shell />, repo, `/expenses/${id}`)
+    fireEvent.click(await screen.findByRole('button', { name: 'عدّل' }))
+    const form = await screen.findByRole('dialog', { name: 'تعديل المصروف' })
+    fireEvent.click(within(form).getByRole('radio', { name: 'بالتساوي' }))
+    fireEvent.click(within(form).getByRole('button', { name: 'احفظ' }))
+    await waitFor(() => expect(repo.state.expenses[0].splitMethod).toBe('equal'))
+    expect(repo.state.expenses[0].items).toEqual([])
+  })
+
   it('deletes after a confirm step, then restores from the trash', async () => {
     const repo = demo()
     const id = await repo.saveExpense(draft(repo, { title: 'فحم' }))

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import Money from '../../components/Money'
 import Sheet from '../../components/Sheet'
@@ -114,6 +114,7 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
     setPicked(order.filter(x => next.includes(x)))
   }
 
+  const uploaded = useRef<{ file: Blob; path: string } | null>(null)
   const save = async (e: FormEvent) => {
     e.preventDefault()
     if (!canSave || totalH === null) return
@@ -134,13 +135,15 @@ export default function ExpenseForm({ prefill, onClose }: Props) {
       spentAt: scanned?.spentAt ?? prefill.spentAt ?? new Date().toISOString(),
       splitMethod: keepItems ? 'items' : method,
       forApartment, voteId: forApartment ? voteId : null, receiptPath: prefill.receiptPath ?? null,
-      note: note.trim(), source: scanned ? 'qr' : prefill.source ?? 'manual', shares, items: prefill.items ?? [],
+      note: note.trim(), source: scanned ? 'qr' : prefill.source ?? 'manual', shares, items: keepItems ? prefill.items ?? [] : [],
     }
     setBusy(true)
     setError(null)
     if (receipt) {
       try {
-        draft.receiptPath = await repo.uploadReceipt(receipt)
+        // A retry after a failed save reuses the photo already uploaded instead of storing a second copy.
+        if (uploaded.current?.file !== receipt) uploaded.current = { file: receipt, path: await repo.uploadReceipt(receipt) }
+        draft.receiptPath = uploaded.current.path
       } catch {
         setError('ما قدرنا نرفع صورة الفاتورة. تأكد من النت، أو شيل الصورة واحفظ بدونها.')
         setBusy(false)

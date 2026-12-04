@@ -69,3 +69,35 @@ it('rows can be added, edited and removed, and the per-person totals follow', as
   expect(repo.state.expenses[0].totalH).toBe(2000)
   expect(repo.state.expenses[0].shares[me]).toBe(1600)
 })
+
+it('a save that fails after the photo uploaded does not upload it again on retry (manual form)', async () => {
+  const repo = createMemoryRepo({ seed: 'demo' })
+  repo.state.aiResult = 'quota'
+  const upload = vi.spyOn(repo, 'uploadReceipt')
+  vi.spyOn(repo, 'saveExpense').mockRejectedValueOnce(new Error('network'))
+  renderWithRepo(<Shell />, repo, '/')
+  const sheet = await attachPhoto()
+  await screen.findByText('الذكاء الاصطناعي تعب اليوم 😴 دخّلها يدوي')
+  fireEvent.change(within(sheet).getByLabelText('المبلغ'), { target: { value: '40' } })
+  fireEvent.click(within(sheet).getByRole('button', { name: 'احفظ' }))
+  await screen.findByText('اللي كتبته باقي. جرّب مرة ثانية لما يرجع النت.')
+  fireEvent.click(within(sheet).getByRole('button', { name: 'احفظ' }))
+  await waitFor(() => expect(repo.state.expenses).toHaveLength(1))
+  expect(upload).toHaveBeenCalledTimes(1)
+})
+
+it('a save that fails after the photo uploaded does not upload it again on retry (AI items)', async () => {
+  const repo = createMemoryRepo({ seed: 'demo' })
+  repo.state.aiResult = { store: 'كودو', date: null, totalH: 2000, items: [{ name: 'وجبة', qty: 1, priceH: 2000 }], mismatch: false }
+  const upload = vi.spyOn(repo, 'uploadReceipt')
+  vi.spyOn(repo, 'saveExpense').mockRejectedValueOnce(new Error('network'))
+  renderWithRepo(<Shell />, repo, '/')
+  const sheet = await attachPhoto()
+  const editor = await within(sheet).findByRole('region', { name: 'راجع الأصناف' })
+  fireEvent.click(within(editor).getByRole('button', { name: 'سجّلها' }))
+  await waitFor(() => expect(upload).toHaveBeenCalledTimes(1))
+  await waitFor(() => expect(within(editor).getByRole('button', { name: 'سجّلها' })).toBeEnabled())
+  fireEvent.click(within(editor).getByRole('button', { name: 'سجّلها' }))
+  await waitFor(() => expect(repo.state.expenses).toHaveLength(1))
+  expect(upload).toHaveBeenCalledTimes(1)
+})
