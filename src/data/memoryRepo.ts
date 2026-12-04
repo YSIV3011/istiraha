@@ -164,6 +164,8 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
 
     async attendance(day) { return state.attendance.filter(a => a.day === day).map(a => ({ ...a })) },
 
+    async attendanceMonth(month) { return state.attendance.filter(a => a.day.startsWith(`${month}-`)).map(a => ({ ...a })) },
+
     async setAttendance(day, status, eta) {
       const memberId = requireMe()
       const row: Attendance = { memberId, day, status, eta: eta || null }
@@ -639,6 +641,11 @@ export function createMemoryRepo(opts: { now?: () => Date; seed?: 'demo' | 'empt
     async history(entityId) { return clone(state.activity.filter(a => a.entityId === entityId).sort(byNewest)) },
 
     async activity(limit) { return clone([...state.activity].sort(byNewest).slice(0, limit)) },
+
+    async activityBetween(entity, fromIso, toIso) {
+      const [from, to] = [Date.parse(fromIso), Date.parse(toIso)]
+      return clone(state.activity.filter(a => a.entity === entity && Date.parse(a.at) >= from && Date.parse(a.at) < to).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)))
+    },
 
     subscribe(onChange) {
       listeners.add(onChange)

@@ -1,0 +1,31 @@
+.report { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+.report h1 { margin: 0; display: grid; gap: 2px; }
+.report-month { font-size: var(--fs-m); font-weight: 600; color: var(--muted); }
+.report-months { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.report-months .chip { flex: none; display: inline-flex; align-items: center; min-height: 40px; text-decoration: none; }
+.report-months .chip[aria-current='page'] { border-color: var(--accent); color: var(--text); background: rgba(168, 85, 247, 0.14); }
+
+.report-spend { display: grid; gap: 6px; padding: 18px; border-radius: var(--r-card); background: var(--card); border: 1px solid var(--line); }
+.report-total-label { margin: 0; color: var(--muted); font-size: var(--fs-s); font-weight: 600; }
+.report-total { font-size: 40px; font-weight: 800; line-height: 1.1; }
+.report-cats { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.report-cats li { display: grid; grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: var(--fs-s); }
+.report-bar { height: 8px; border-radius: 999px; background: var(--card-2); overflow: hidden; }
+.report-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+
+/* Awards: the winner's name is the loudest thing on the card. */
+.awards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.award { display: grid; gap: 4px; padding: 16px; border-radius: var(--r-card); background: var(--card); border: 1px solid var(--line); border-inline-start: 4px solid var(--accent); }
+.award.aw-karim { border-inline-start-color: var(--owed); }
+.award.aw-madyoon, .award.aw-abta { border-inline-start-color: var(--owe); }
+.award.aw-hader { border-inline-start-color: var(--warn); }
+.award.none { border-inline-start-color: var(--line); opacity: 0.75; }
+.award p { margin: 0; }
+.award-title { font-size: var(--fs-s); font-weight: 600; color: var(--muted); }
+.award-winner { font-size: var(--fs-l); font-weight: 800; overflow-wrap: anywhere; }
+.award-value { font-size: var(--fs-s); font-weight: 700; }
+.award-joke { margin-top: 4px !important; font-size: var(--fs-m); line-height: 1.6; }
+
+.report-slot { display: grid; gap: 2px; padding: 16px; border-radius: var(--r-card); text-decoration: none; color: var(--text); font-weight: 800; font-size: var(--fs-m);
+  background: linear-gradient(135deg, rgba(255, 61, 129, 0.2), rgba(168, 85, 247, 0.2)); border: 1px solid rgba(255, 61, 129, 0.45); }
+.report-slot-sub { font-size: var(--fs-s); font-weight: 600; color: var(--muted); }

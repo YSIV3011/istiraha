@@ -216,6 +216,15 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
       return (data as AttendanceRow[]).map(toAttendance)
     },
 
+    async attendanceMonth(month) {
+      await ensureSession()
+      const [y, m] = month.split('-').map(Number)
+      const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`
+      const { data, error } = await sb.from('attendance').select('member_id, day, status, eta').gte('day', `${month}-01`).lt('day', next)
+      if (error) throw rpcError(error)
+      return (data as AttendanceRow[]).map(toAttendance)
+    },
+
     async setAttendance(day, status, eta) {
       await rpc('set_attendance', { p_day: day, p_status: status, p_eta: eta })
     },
@@ -394,6 +403,13 @@ export function createSupabaseRepo(sb: SupabaseClient): Repo {
     async activity(limit) {
       await ensureSession()
       const { data, error } = await sb.from('activity_log').select('*').order('at', { ascending: false }).limit(limit)
+      if (error) throw rpcError(error)
+      return (data as ActivityRow[]).map(toActivity)
+    },
+
+    async activityBetween(entity, fromIso, toIso) {
+      await ensureSession()
+      const { data, error } = await sb.from('activity_log').select('*').eq('entity', entity).gte('at', fromIso).lt('at', toIso).order('at')
       if (error) throw rpcError(error)
       return (data as ActivityRow[]).map(toActivity)
     },

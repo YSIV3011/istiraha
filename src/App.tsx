@@ -27,6 +27,8 @@ import { ToastProvider } from './components/Toast'
 import PlansScreen from './features/plans/PlansScreen'
 import WatchList from './features/watch/WatchList'
 import InsideJokes from './features/jokes/InsideJokes'
+import ReportScreen, { ReportRedirect } from './features/report/ReportScreen'
+import './features/report/ReportSlot'
 import './features/plans/PlanSlot'
 
 function ShellFab() {
@@ -56,6 +58,8 @@ export function Shell() {
           <Route path="/more/trash" element={<Trash />} />
           <Route path="/more/watch" element={<WatchList />} />
           <Route path="/more/jokes" element={<InsideJokes />} />
+          <Route path="/more/report" element={<ReportRedirect />} />
+          <Route path="/more/report/:month" element={<ReportScreen />} />
         </Routes>
         <ShellFab />
         <BottomTabs />

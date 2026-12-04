@@ -20,6 +20,8 @@ export interface MembersRepo {
 
 export interface AttendanceRepo {
   attendance(day: string): Promise<Attendance[]>
+  /** Every attendance row whose day is in the month ("2026-11"). */
+  attendanceMonth(month: string): Promise<Attendance[]>
   /** Sets the current member's status for that attendance day. */
   setAttendance(day: string, status: AttendanceStatus, eta: string | null): Promise<void>
 }
@@ -45,6 +47,8 @@ export interface ExpensesRepo {
   history(entityId: string): Promise<ActivityEntry[]>
   /** Latest changes across the app, newest first. */
   activity(limit: number): Promise<ActivityEntry[]>
+  /** Changes to one kind of thing between two instants (from inclusive, to exclusive), oldest first. */
+  activityBetween(entity: string, fromIso: string, toIso: string): Promise<ActivityEntry[]>
 }
 
 export interface TransfersRepo {
