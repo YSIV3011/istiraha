@@ -21,12 +21,6 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.5.0
-      - name: Diagnose access (temporary)
-        run: |
-          echo "token length: ${#SUPABASE_ACCESS_TOKEN}, starts sbp_: $([[ $SUPABASE_ACCESS_TOKEN == sbp_* ]] && echo yes || echo no)"
-          supabase projects list -o json >/dev/null 2>err.txt && echo "projects list: ok" || { echo "projects list: failed"; cat err.txt; }
-          supabase projects api-keys --project-ref "$REF" -o json >/dev/null 2>err.txt && echo "api-keys: ok" || { echo "api-keys: failed"; cat err.txt; }
-          supabase link --project-ref "$REF" --debug 2>&1 | grep -iE "http|status|error|GET|POST" | sed -E 's/(Bearer|apikey)[^ ]*/\1 [hidden]/g' | head -20 || true
       - run: supabase link --project-ref "$REF"
       - name: Check the live data (read-only)
         run: |
